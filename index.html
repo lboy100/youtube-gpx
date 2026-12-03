@@ -82,6 +82,15 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 .dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:8px}
 .dot.on{background:var(--ok)}
 
+
+.catalogAuth{display:grid;grid-template-columns:1fr 1fr;gap:8px}.catalogAuth input{min-width:0}
+.catalogRide{display:grid;grid-template-columns:112px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.catalogRide img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--panel)}
+.catalogRide .meta{min-width:0}.catalogRide .meta strong{display:block;overflow-wrap:anywhere}.catalogRide .meta small{display:block;color:var(--muted);font-size:12px}
+.catalogRide .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.catalogRide .actions .btn{min-height:38px;padding:5px 9px;font-size:13px}
+.catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}
+@media(max-width:520px){.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
+
 @media (min-width:760px) and (orientation:landscape){
   .app{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start}
   .left{position:sticky;top:0}
@@ -99,37 +108,28 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .sum .v{font:600 30px/1 var(--num);font-variant-numeric:tabular-nums}
 .sum .l{font-size:13px;color:var(--muted)}
 .fsBtn{position:absolute;top:8px;right:8px;z-index:4;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(20,24,28,.62);color:var(--text);font-size:14px;cursor:pointer}
-
-/* Immersive ride layout: footage stays central, data hugs the edges. */
-body.rfs{padding:0;overflow:hidden;height:100dvh}
-body.rfs .app{display:block;max-width:none;height:100dvh}
-body.rfs .left{position:fixed;inset:0 0 0 0;background:#000;z-index:1}
-body.rfs .videoWrap{position:absolute;inset:0;aspect-ratio:auto;background:#000}
-body.rfs .videoWrap iframe,body.rfs #player{width:100%;height:100%}
-body.rfs #profile{position:fixed;z-index:4;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));width:100%;height:clamp(48px,9vh,76px);background:rgba(32,38,43,.48);border:0;pointer-events:auto;touch-action:pan-y}
+body.rfs{padding:0;overflow:hidden}
+body.rfs .app{display:block;max-width:none}
+body.rfs .left{position:fixed;left:0;right:0;top:0;bottom:64px;background:#000}
+body.rfs .videoWrap{position:absolute;inset:0;aspect-ratio:auto}
+body.rfs #profile{position:absolute;left:0;right:0;top:var(--hud,120px);height:60px;background:rgba(32,38,43,.55);border:0;pointer-events:none}
 body.rfs .inspect{display:none}
-body.rfs .right{position:static;display:block;border:0;pointer-events:none}
-body.rfs .right details,body.rfs #popout,body.rfs .msg,body.rfs #lapRow{display:none!important}
-body.rfs .dash{position:fixed;z-index:3;top:env(safe-area-inset-top);left:0;right:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(8px,2vw,22px);align-items:start;padding:clamp(6px,1.4vh,14px);background:linear-gradient(180deg,rgba(13,17,20,.62),rgba(13,17,20,.18));pointer-events:none}
-body.rfs .sign{width:clamp(62px,10vh,92px);aspect-ratio:1;border-radius:12px;padding:4px;opacity:.94}
-body.rfs .sign .num{font-size:clamp(25px,4.2vh,38px)}
-body.rfs .sign .num.long{font-size:clamp(21px,3.5vh,31px)}
-body.rfs .sign .lbl{font-size:clamp(10px,1.5vh,13px)}
-body.rfs .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px clamp(8px,2vw,22px);align-content:start}
-body.rfs .m .v{font-size:clamp(21px,3.6vh,34px);line-height:1;text-shadow:0 1px 5px rgba(0,0,0,.45)}
-body.rfs .m .l{font-size:clamp(9px,1.45vh,12px);text-shadow:0 1px 4px rgba(0,0,0,.55)}
-body.rfs .second{position:fixed;z-index:3;right:clamp(8px,2vw,22px);top:calc(env(safe-area-inset-top) + clamp(90px,15vh,126px));display:flex;flex-direction:column;gap:8px;padding:8px 10px;background:rgba(13,17,20,.42);border:0;border-radius:12px;pointer-events:none}
-body.rfs .second .m{border:0;padding:0;text-align:right}
-body.rfs .second .v{font-size:clamp(18px,3vh,26px)}
-body.rfs .bar{z-index:8;grid-template-columns:.65fr .65fr 1.25fr 1fr 1.15fr;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:rgba(25,31,36,.96)}
-body.rfs .bar .btn{min-height:44px;font-size:clamp(11px,1.8vh,15px);padding:5px 4px}
-body.rfs #profile{cursor:crosshair}
-@media (max-width:760px){
- .bar{grid-template-columns:.65fr .65fr 1.25fr 1fr 1.15fr;gap:5px;padding:7px 6px calc(7px + env(safe-area-inset-bottom))}
- .bar .btn{font-size:12px;padding:6px 3px;min-height:50px}
- .barLabel{display:block;font-size:10px;line-height:1.1}
-}
-@media (orientation:portrait){body.rfs .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}body.rfs .second{top:auto;bottom:calc(126px + env(safe-area-inset-bottom));right:8px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:72%}body.rfs #profile{bottom:calc(116px + env(safe-area-inset-bottom))}}
+body.rfs .right{position:fixed;top:0;left:0;right:104px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;background:rgba(20,24,28,.72);pointer-events:none;border-bottom-right-radius:14px}
+body.rfs .right details,body.rfs #popout{display:none}
+body.rfs .msg{flex:1 0 100%;min-height:0;padding:3px 12px;background:transparent;border:0;font-size:13px}
+body.rfs .dash{display:flex;gap:12px;padding:4px 12px 6px;flex:0 0 auto}
+body.rfs .sign{width:72px;border-radius:12px;padding:4px}
+body.rfs .sign .num{font-size:30px}
+body.rfs .sign .num.long{font-size:24px}
+body.rfs .sign .lbl{font-size:12px}
+body.rfs .metrics{display:flex;gap:16px}
+body.rfs .m .v{font-size:32px}
+body.rfs .m .l{font-size:12px}
+body.rfs .second{display:flex;gap:14px;border:0;padding:0 12px 6px}
+body.rfs .second .m{border:0;padding:0}
+body.rfs .second .v{font-size:22px}
+body.rfs .bar{padding:6px 10px;gap:8px}
+body.rfs .bar .btn{min-height:46px}
 </style>
 </head>
 <body>
@@ -137,6 +137,7 @@ body.rfs #profile{cursor:crosshair}
   <section class="left">
     <div class="videoWrap">
       <div id="player"></div>
+      <button class="fsBtn" id="btnFs" aria-label="Full screen ride view">Full screen</button>
       <div class="empty" id="videoEmpty">Paste a YouTube link under Ride setup to load the video.</div>
     </div>
     <canvas id="profile" aria-label="Elevation profile of the route. Touch or drag to inspect a point."></canvas>
@@ -174,6 +175,35 @@ body.rfs #profile{cursor:crosshair}
       <div class="m"><div class="v" id="lapTime">0:00</div><div class="l">Lap time</div></div>
       <div class="m"><div class="v" id="lapBest">–</div><div class="l">Best lap</div></div>
     </div>
+
+    <details id="catalogBox">
+      <summary>Catalog</summary>
+      <div class="body">
+        <p class="hint">Your private library of YouTube videos paired with saved GPX routes. Sign in to sync it across devices.</p>
+        <div id="catalogSignedOut">
+          <div class="grid2">
+            <div class="field"><label for="catalogEmail">Email</label><input type="text" id="catalogEmail" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
+            <div class="field"><label for="catalogPassword">Password</label><input type="password" id="catalogPassword" autocomplete="current-password" placeholder="Password"></div>
+          </div>
+          <div class="row"><button class="btn primary" id="catalogSignIn">Sign in</button><button class="btn" id="catalogSignUp">Create account</button></div>
+        </div>
+        <div id="catalogSignedIn" hidden>
+          <div class="row" style="justify-content:space-between"><span class="hint" id="catalogUser"></span><button class="btn small" id="catalogSignOut">Sign out</button></div>
+          <div class="field"><label for="catalogYoutube">Add YouTube video</label><div class="row"><input type="text" id="catalogYoutube" placeholder="Paste YouTube URL…" style="flex:1;min-width:0"><button class="btn" id="catalogInspect">Inspect</button></div></div>
+          <div id="catalogPreview" hidden>
+            <p class="hint" id="catalogVideoInfo"></p>
+            <div class="field"><label>Detected links in description</label><div id="catalogLinks" class="catalogLinks"></div></div>
+            <div class="field"><label for="catalogRouteSource">Route source</label><select id="catalogRouteSource"><option value="manual">Manual GPX upload</option><option value="komoot">Komoot</option><option value="strava">Strava</option><option value="ridewithgps">Ride with GPS</option><option value="wikiloc">Wikiloc</option><option value="garmin">Garmin</option><option value="direct-gpx">Direct GPX</option></select></div>
+            <div class="field"><label for="catalogRouteUrl">Route source URL (optional)</label><input type="text" id="catalogRouteUrl" placeholder="Paste the route link you used"></div>
+            <div class="field"><label for="catalogGpx">GPX file</label><input type="file" id="catalogGpx" accept=".gpx,.xml,application/gpx+xml,application/xml,text/xml"><p class="hint">For this first version, GPX import is manual. Detected links help identify the route, but Ridesync will not bypass a provider's access restrictions.</p></div>
+            <button class="btn primary" id="catalogSave">Save video + GPX to Catalog</button>
+          </div>
+          <div class="row" style="justify-content:space-between"><strong>My rides</strong><button class="btn small" id="catalogRefresh">Refresh</button></div>
+          <div id="catalogList"><p class="hint">Loading your Catalog…</p></div>
+        </div>
+        <p class="catalogStatus" id="catalogStatus" role="status" aria-live="polite"></p>
+      </div>
+    </details>
 
     <details id="setup" open>
       <summary>Ride setup</summary>
@@ -220,7 +250,7 @@ body.rfs #profile{cursor:crosshair}
         </div>
         <div class="field">
           <span class="lab">Full screen and casting</span>
-          <p class="hint">Use Windowed view to expand Ridesync within this browser tab, or Device full screen to hide the browser interface as well. YouTube’s own full-screen control remains available when you want video-only playback.</p>
+          <p class="hint">The Full screen button on the video opens a ride view with your stats over the video. YouTube’s own full-screen button shows the video alone. To show the whole thing on a TV, use your phone’s screen cast (Quick Settings, then Screen cast) together with Full screen. If YouTube shows its own cast icon, that plays the video on the TV itself, and Ridesync can’t change its speed there.</p>
         </div>
         <div class="row">
           <button class="btn small" id="btnQzAll">Can’t see QZ? Show all devices</button>
@@ -311,13 +341,20 @@ body.rfs #profile{cursor:crosshair}
 </div>
 
 <footer class="bar">
-  <button class="btn" id="btnWindow" aria-label="Toggle windowed ride view" title="Windowed view">↗ <span class="barLabel">View</span></button>
-  <button class="btn" id="btnFs" aria-label="Toggle device full screen" title="Device full screen">⛶ <span class="barLabel">Full</span></button>
   <button class="btn primary" id="btnQz"><span class="dot" id="qzDot"></span><span id="qzTxt">Connect QZ</span></button>
   <button class="btn" id="btnPause" disabled>Pause ride</button>
   <button class="btn primary" id="btnRide">Start ride</button>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Set these public client values before deploying. Never put a Supabase secret/service-role key here.
+window.RIDESYNC_CONFIG = window.RIDESYNC_CONFIG || {
+  supabaseUrl: 'https://YOUR_PROJECT.supabase.co',
+  supabaseAnonKey: 'YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY',
+  apiBase: '' // same-origin /api via Caddy, or a full API origin
+};
+</script>
 <script>
 (() => {
 'use strict';
@@ -1029,6 +1066,155 @@ function drawProfile(dVid) {
   }
 }
 
+
+/* ---------- personal catalog (optional Supabase + Proxmox API) ---------- */
+const catalogCfg = window.RIDESYNC_CONFIG || {};
+const catalogReady = !!(window.supabase && catalogCfg.supabaseUrl && catalogCfg.supabaseAnonKey && !/YOUR_/.test(catalogCfg.supabaseUrl + catalogCfg.supabaseAnonKey));
+const catalogClient = catalogReady ? window.supabase.createClient(catalogCfg.supabaseUrl, catalogCfg.supabaseAnonKey) : null;
+const catalogApi = (path) => (catalogCfg.apiBase || '').replace(/\/$/, '') + path;
+let catalogSession = null, catalogPending = null, catalogItems = [];
+const catalogSay = (message, bad = false) => { const el = $('catalogStatus'); if (el) { el.textContent = message; el.style.color = bad ? 'var(--bad)' : 'var(--muted)'; } };
+async function catalogToken() {
+  if (!catalogClient) throw new Error('Catalog is not configured yet. Add your Supabase URL and publishable key to Ridesync configuration.');
+  const { data } = await catalogClient.auth.getSession();
+  catalogSession = data.session;
+  if (!catalogSession?.access_token) throw new Error('Sign in to use your Catalog.');
+  return catalogSession.access_token;
+}
+async function catalogRequest(path, options = {}) {
+  const token = await catalogToken();
+  const headers = { ...(options.headers || {}), Authorization: 'Bearer ' + token };
+  const response = await fetch(catalogApi(path), { ...options, headers });
+  let body = {}; try { body = await response.json(); } catch {}
+  if (!response.ok) throw new Error(body.error || 'Catalog request failed (' + response.status + ').');
+  return body;
+}
+function catalogAuthUi(session) {
+  catalogSession = session;
+  $('catalogSignedOut').hidden = !!session;
+  $('catalogSignedIn').hidden = !session;
+  $('catalogUser').textContent = session?.user?.email || '';
+  if (session) catalogLoad();
+}
+function catalogFormatRide(r) {
+  const km = (Number(r.distance_m || 0) / 1000).toFixed(1);
+  return km + ' km · ' + Math.round(r.elevation_gain_m || 0) + ' m climbing';
+}
+function catalogRender() {
+  const host = $('catalogList');
+  if (!catalogItems.length) { host.innerHTML = '<p class="hint">Your Catalog is empty. Inspect a YouTube video and add its GPX route above.</p>'; return; }
+  host.replaceChildren();
+  for (const ride of catalogItems) {
+    const item = document.createElement('div'); item.className = 'catalogRide';
+    const img = document.createElement('img'); img.alt = ''; img.src = ride.thumbnail_url || ''; img.loading = 'lazy';
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const title = document.createElement('strong'); title.textContent = ride.title || 'Untitled ride';
+    const channel = document.createElement('small'); channel.textContent = ride.channel_name || 'YouTube';
+    const stats = document.createElement('small'); stats.textContent = catalogFormatRide(ride) + ' · ' + (ride.route_source || 'manual');
+    meta.append(title, channel, stats);
+    const actions = document.createElement('div'); actions.className = 'actions';
+    const load = document.createElement('button'); load.className = 'btn primary'; load.textContent = 'Load'; load.onclick = () => catalogLoadRide(ride);
+    const remove = document.createElement('button'); remove.className = 'btn'; remove.textContent = 'Delete'; remove.onclick = async () => {
+      if (!confirm('Delete “' + ride.title + '” and its saved GPX from your Catalog?')) return;
+      try { await catalogRequest('/api/catalog/' + encodeURIComponent(ride.id), { method: 'DELETE' }); catalogSay('Ride deleted.'); await catalogLoad(); }
+      catch (e) { catalogSay(e.message, true); }
+    };
+    actions.append(load, remove); item.append(img, meta, actions); host.append(item);
+  }
+}
+async function catalogLoad() {
+  if (!catalogSession) return;
+  $('catalogList').innerHTML = '<p class="hint">Loading your Catalog…</p>';
+  try { const data = await catalogRequest('/api/catalog'); catalogItems = data.rides || []; catalogRender(); }
+  catch (e) { $('catalogList').textContent = e.message; catalogSay(e.message, true); }
+}
+async function catalogInspect() {
+  const url = $('catalogYoutube').value.trim();
+  if (!url) return catalogSay('Paste a YouTube URL first.', true);
+  $('catalogInspect').disabled = true; catalogSay('Inspecting video description…');
+  try {
+    catalogPending = await catalogRequest('/api/youtube/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    $('catalogVideoInfo').textContent = catalogPending.title + ' · ' + catalogPending.channel_name;
+    const links = $('catalogLinks'); links.replaceChildren();
+    if (!catalogPending.links.length) links.textContent = 'No route links detected in the description.';
+    for (const link of catalogPending.links) {
+      const row = document.createElement('div'); row.className = 'catalogLink';
+      const label = document.createElement('strong'); label.textContent = link.source;
+      const a = document.createElement('a'); a.href = link.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = link.url;
+      const use = document.createElement('button'); use.className = 'btn small'; use.textContent = 'Use'; use.onclick = () => { $('catalogRouteUrl').value = link.url; if ([...$('catalogRouteSource').options].some(o => o.value === link.source)) $('catalogRouteSource').value = link.source; };
+      row.append(label, a, use); links.append(row);
+    }
+    $('catalogPreview').hidden = false; $('catalogRouteUrl').value = '';
+    const preferred = catalogPending.links.find(x => x.source !== 'other');
+    if (preferred) { $('catalogRouteUrl').value = preferred.url; $('catalogRouteSource').value = [...$('catalogRouteSource').options].some(o => o.value === preferred.source) ? preferred.source : 'manual'; }
+    catalogSay('Video found. Choose its GPX file and save the pairing.');
+  } catch (e) { catalogSay(e.message, true); }
+  finally { $('catalogInspect').disabled = false; }
+}
+async function catalogSave() {
+  if (!catalogPending) return catalogSay('Inspect a YouTube video first.', true);
+  const file = $('catalogGpx').files[0]; if (!file) return catalogSay('Choose the GPX file for this video.', true);
+  const form = new FormData();
+  form.append('gpx', file, file.name);
+  form.append('youtube_url', catalogPending.url);
+  form.append('title', catalogPending.title);
+  form.append('channel_name', catalogPending.channel_name);
+  form.append('thumbnail_url', catalogPending.thumbnail_url || '');
+  form.append('route_source', $('catalogRouteSource').value);
+  form.append('route_source_url', $('catalogRouteUrl').value.trim());
+  $('catalogSave').disabled = true; catalogSay('Validating GPX and saving ride…');
+  try {
+    const result = await catalogRequest('/api/catalog', { method: 'POST', body: form });
+    // Keep the new ride ready in the existing app as well as saving it.
+    R = parseGpx(await file.text()); buildGrid();
+    $('gpxInfo').textContent = catalogFormatRide(result.ride) + (R.hasEle ? ', elevation data available.' : ', no elevation data.');
+    $('yturl').value = catalogPending.url; loadVideo();
+    catalogSay('Saved to your personal Catalog. The video and route are loaded.');
+    catalogPending = null; $('catalogPreview').hidden = true; $('catalogGpx').value = ''; await catalogLoad();
+  } catch (e) { catalogSay(e.message, true); }
+  finally { $('catalogSave').disabled = false; }
+}
+async function catalogLoadRide(rideItem) {
+  try {
+    catalogSay('Loading saved video and GPX…');
+    const data = await catalogRequest('/api/catalog/' + encodeURIComponent(rideItem.id) + '/gpx');
+    const response = await fetch(data.url); if (!response.ok) throw new Error('Could not download the saved GPX file.');
+    const text = await response.text(); R = parseGpx(text); buildGrid();
+    $('yturl').value = rideItem.youtube_url; loadVideo();
+    $('gpxInfo').textContent = catalogFormatRide(rideItem) + (R.hasEle ? ', elevation data available.' : ', no elevation data.');
+    $('catalogBox').open = false; $('setup').open = true;
+    say('Loaded “' + rideItem.title + '” from your Catalog.', 5000);
+    catalogSay('Ride loaded.');
+  } catch (e) { catalogSay(e.message, true); }
+}
+
+$('catalogSignIn').onclick = async () => {
+  try {
+    if (!catalogClient) throw new Error('Configure Supabase URL and publishable key in window.RIDESYNC_CONFIG first.');
+    const { data, error } = await catalogClient.auth.signInWithPassword({ email: $('catalogEmail').value.trim(), password: $('catalogPassword').value });
+    if (error) throw error; catalogAuthUi(data.session); catalogSay('Signed in.');
+  } catch (e) { catalogSay(e.message, true); }
+};
+$('catalogSignUp').onclick = async () => {
+  try {
+    if (!catalogClient) throw new Error('Configure Supabase URL and publishable key in window.RIDESYNC_CONFIG first.');
+    const { data, error } = await catalogClient.auth.signUp({ email: $('catalogEmail').value.trim(), password: $('catalogPassword').value });
+    if (error) throw error;
+    if (data.session) catalogAuthUi(data.session);
+    catalogSay(data.session ? 'Account created and signed in.' : 'Account created. Check your email to confirm it, then sign in.');
+  } catch (e) { catalogSay(e.message, true); }
+};
+$('catalogSignOut').onclick = async () => { if (catalogClient) await catalogClient.auth.signOut(); catalogAuthUi(null); catalogItems = []; $('catalogList').textContent = 'Sign in to view your Catalog.'; catalogSay('Signed out.'); };
+$('catalogInspect').onclick = catalogInspect;
+$('catalogYoutube').addEventListener('keydown', e => { if (e.key === 'Enter') catalogInspect(); });
+$('catalogSave').onclick = catalogSave;
+$('catalogRefresh').onclick = catalogLoad;
+if (!catalogReady) catalogSay('Catalog setup needed: configure Supabase URL and publishable key in Ridesync.');
+else {
+  catalogClient.auth.getSession().then(({ data }) => catalogAuthUi(data.session));
+  catalogClient.auth.onAuthStateChange((_event, session) => catalogAuthUi(session));
+}
+
 /* ---------- wiring ---------- */
 $('btnLoad').onclick = loadVideo;
 $('yturl').addEventListener('keydown', e => { if (e.key === 'Enter') loadVideo(); });
@@ -1075,30 +1261,21 @@ $('btnDiscard').onclick = () => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sessDlg').hidden) closeSess(); });
 $('sessDlg').addEventListener('click', e => { if (e.target === $('sessDlg')) closeSess(); });
 
-/* ---------- immersive ride views ---------- */
-function rfsUi(on) {
-  document.body.classList.toggle('rfs', on);
-  $('btnWindow').innerHTML = on ? '↙ <span class="barLabel">Exit</span>' : '↗ <span class="barLabel">View</span>';
-  $('btnWindow').setAttribute('aria-label', on ? 'Exit windowed ride view' : 'Enter windowed ride view');
-  $('btnFs').innerHTML = document.fullscreenElement ? '⛶ <span class="barLabel">Exit</span>' : '⛶ <span class="barLabel">Full</span>';
-}
-$('btnWindow').onclick = () => rfsUi(!document.body.classList.contains('rfs'));
-$('btnFs').onclick = async () => {
-  if (document.fullscreenElement) {
-    try { await document.exitFullscreen(); } catch (e) { log('Could not exit device full screen: ' + e.message); }
+/* ---------- full screen ride view ---------- */
+function rfsUi(on) { document.body.classList.toggle('rfs', on); $('btnFs').textContent = on ? 'Exit full screen' : 'Full screen'; }
+async function toggleRfs() {
+  if (document.body.classList.contains('rfs')) {
+    rfsUi(false);
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
     return;
   }
   rfsUi(true);
-  try {
-    if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-    else say('Device full screen is not supported here. Use Windowed view instead.', 6000, true);
-  } catch (e) { log('Device full screen was refused: ' + e.message); say('Device full screen was blocked. Windowed view is still available.', 6000, true); }
+  try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) { log('Full screen was refused: ' + e.message); }
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
-};
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement) { if (document.body.classList.contains('rfs')) rfsUi(false); }
-  else rfsUi(true);
-});
+}
+$('btnFs').onclick = toggleRfs;
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('rfs')) rfsUi(false); });
 $('btnPause').onclick = () => ride.paused ? resumeRide(false) : pauseRide(false);
 $('btnJump').onclick = () => jumpTo(insp.d);
 $('btnClear').onclick = () => { insp.on = false; insp.drag = false; updateInspect(); };
