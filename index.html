@@ -27,7 +27,10 @@ button,input,select{font:inherit;color:inherit}
 .videoWrap{position:relative;aspect-ratio:16/9;background:#000}
 .videoWrap iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
 .empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);white-space:pre-line}
-#profile{display:block;width:100%;height:96px;background:var(--panel);border-bottom:1px solid var(--rule)}
+#profile{display:block;width:100%;height:112px;background:var(--panel);border-bottom:1px solid var(--rule);touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.inspect{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-bottom:1px solid var(--rule)}
+.inspect .m{padding:10px 14px;border-left:1px solid var(--rule)}.inspect .m:first-child{border-left:0}.inspect .v{font-size:26px}
+.inspect .iBtns{grid-column:1/-1;display:flex;gap:8px;padding:0 14px 12px}
 
 .msg{margin:0;padding:10px 14px;min-height:44px;background:var(--panel);border-bottom:1px solid var(--rule);color:var(--muted);font-size:15px}
 .msg.warn{color:var(--sign)}
@@ -72,10 +75,11 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--sign)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 
-.bar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;
-  padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--tarmac);border-top:1px solid var(--rule)}
-.bar .btn{min-height:56px;font-size:18px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:8px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--tarmac);border-top:1px solid var(--rule)}
+.bar .btn{min-height:56px;font-size:16px;padding:8px 6px;min-width:0}
+.btn:disabled{opacity:.5;cursor:default}
+.dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:8px}
 .dot.on{background:var(--ok)}
 
 @media (min-width:760px) and (orientation:landscape){
@@ -93,7 +97,14 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
       <div id="player"></div>
       <div class="empty" id="videoEmpty">Paste a YouTube link under Ride setup to load the video.</div>
     </div>
-    <canvas id="profile" aria-label="Elevation profile of the route"></canvas>
+    <canvas id="profile" aria-label="Elevation profile of the route. Touch or drag to inspect a point."></canvas>
+    <div class="inspect" id="inspect" hidden>
+      <div class="m"><div class="v" id="iDist">0.00</div><div class="l">Distance (km)</div></div>
+      <div class="m"><div class="v" id="iEle">–</div><div class="l">Elevation (m)</div></div>
+      <div class="m"><div class="v" id="iGrade">–</div><div class="l">Grade (%)</div></div>
+      <div class="m"><div class="v" id="iTime">–</div><div class="l">Route time</div></div>
+      <div class="iBtns"><button class="btn small primary" id="btnJump">Jump video here</button><button class="btn small" id="btnClear">Close</button></div>
+    </div>
   </section>
 
   <section class="right">
@@ -191,6 +202,7 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 
 <footer class="bar">
   <button class="btn primary" id="btnQz"><span class="dot" id="qzDot"></span><span id="qzTxt">Connect QZ</span></button>
+  <button class="btn" id="btnPause" disabled>Pause ride</button>
   <button class="btn primary" id="btnRide">Start ride</button>
 </footer>
 
@@ -330,7 +342,10 @@ function loadVideo() {
 }
 let weResumed = false, snapped = false, curRateLog = 1;
 function onYtState() {
-  if (ride.running && cfg.mode === 'follow' && ytState === 1 && prevYt === 2 && !weResumed && !pausedByUs) { rebase('You resumed the video'); }
+  if (ride.running && !virtual) {
+    if (ytState === 2 && !pausedByUs && !ride.paused) pauseRide(true);
+    else if (ytState === 1 && ride.paused && !weResumed) resumeRide(true);
+  }
   if (ytState === 1) weResumed = false;
 }
 
@@ -461,7 +476,7 @@ function disconnectQz() { const d = qz.dev; qz.dev = null; if (d && d.gatt.conne
 function setQzUi(text, on) { $('qzTxt').textContent = text; $('qzDot').classList.toggle('on', on); $('btnQz').disabled = on; $('btnQzOff').hidden = !qz.dev; }
 
 /* ---------- ride logic ---------- */
-const ride = { running: false, demo: false, dUser: 0, vSm: 0, gSm: 0, gSent: null, gSentAt: 0 };
+const ride = { running: false, paused: false, demo: false, dUser: 0, vSm: 0, gSm: 0, gSent: null, gSentAt: 0 };
 const sim = { t: 0, speed: 0, power: null, cad: null, hr: null };
 let last = performance.now(), lastTv = null, lowSince = null, pausedByUs = false, selfSeekUntil = 0, lastSeekAt = 0, rateSm = 1, checkAt = 0, lastReq = 1, wake = null;
 const off = () => virtual ? 0 : s0();
@@ -487,6 +502,41 @@ function simulate(dt) {
   sim.hr = Math.round(clamp(105 + Math.min(55, sim.t / 10) + 2 * Math.max(g, 0), 60, 190));
 }
 
+const fmtClock = s => { s = Math.max(0, Math.round(s)); const hr = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (hr ? hr + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+function setPauseUi() { const b = $('btnPause'); b.disabled = !ride.running; b.textContent = ride.paused ? 'Resume ride' : 'Pause ride'; b.classList.toggle('primary', ride.paused); }
+function pauseRide(fromVideo) {
+  if (!ride.running || ride.paused) return;
+  ride.paused = true; lastTv = null; lowSince = null;
+  if (!fromVideo) { try { V.pause(); } catch (e) {} }
+  setPauseUi(); log('Ride paused' + (fromVideo ? ' (you paused the video).' : '.'));
+}
+function resumeRide(fromVideo) {
+  if (!ride.running || !ride.paused) return;
+  ride.paused = false; pausedByUs = false; lowSince = null; lastTv = null; sim.t = 0;
+  if (!fromVideo) { weResumed = true; V.play(); }
+  rebase('Ride resumed');
+  ride.gSm = clamp(gradeAt(ride.dUser) * cfg.strength / 100, cfg.maxDown, cfg.maxUp); ride.gSent = null;
+  setPauseUi();
+}
+const insp = { on: false, d: 0, drag: false };
+function updateInspect() {
+  const box = $('inspect'); box.hidden = !(insp.on && R); if (box.hidden) return;
+  const k = clamp(Math.round(insp.d / STEP), 0, R.G.length - 1), g = R.G[k];
+  $('iDist').textContent = (insp.d / 1000).toFixed(2);
+  $('iEle').textContent = R.hasEle ? Math.round(R.Es[k]) : '–';
+  $('iGrade').textContent = R.hasEle ? (g < -0.05 ? '−' : g > 0.05 ? '+' : '') + Math.abs(g).toFixed(1) : '–';
+  $('iTime').textContent = (R.hasTime || R.synth) ? fmtClock(timeAtDist(insp.d)) : '–';
+}
+function jumpTo(d) {
+  if (!R) return;
+  if (!(virtual || realReady())) return say('Load the video first, then you can jump to a spot.', 5000, true);
+  if (!R.hasTime && !R.synth) { const dur = virtual ? R.total / (25 / 3.6) : V.duration(); if (dur > 0) synthTimes(dur); else return say('The video isn’t ready yet. Try again in a moment.', 5000, true); }
+  const t = clamp(timeAtDist(d) + off(), 0, (V.duration() || 1e9) - 1);
+  V.seek(t); selfSeekUntil = performance.now() + 3000; lastTv = null;
+  if (ride.running) ride.dUser = d;
+  log('Jumped video to ' + fmtTime(t) + ' (route ' + (d / 1000).toFixed(2) + ' km).'); say('Jumped to ' + (d / 1000).toFixed(2) + ' km.', 3000);
+}
+
 function startRide(demo) {
   if (demo) {
     if (!R) { R = demoRoute(); buildGrid(); $('gpxInfo').textContent = 'Demo route: ' + (R.total / 1000).toFixed(1) + ' km, built in. Choose a GPX file to replace it.'; }
@@ -506,12 +556,12 @@ function startRide(demo) {
   ride.gSm = clamp(gradeAt(ride.dUser) * cfg.strength / 100, cfg.maxDown, cfg.maxUp); ride.gSent = null;
   V.setRate(1); weResumed = true; V.play();
   if (!demo && qz.connected) ctrlWrite([0x07]);
-  $('btnRide').textContent = 'Stop ride'; $('btnDemo').disabled = true; $('setup').open = false; keepAwake();
+  ride.paused = false; setPauseUi(); $('btnRide').textContent = 'Stop ride'; $('btnDemo').disabled = true; $('setup').open = false; keepAwake();
   log((demo ? 'Demo ride' : 'Ride') + ' started at route ' + (ride.dUser / 1000).toFixed(2) + ' km, video speed: ' + (cfg.mode === 'follow' ? 'follow my pace' : 'normal') + '.');
 }
 function stopRide(text) {
   const wasDemo = ride.demo;
-  ride.running = false; ride.demo = false; $('btnRide').textContent = 'Start ride'; $('btnDemo').disabled = false;
+  ride.running = false; ride.paused = false; ride.demo = false; setPauseUi(); $('btnRide').textContent = 'Start ride'; $('btnDemo').disabled = false;
   try { if (V.playing()) V.pause(); V.setRate(1); } catch (e) {}
   if (!wasDemo && qz.connected) sendGrade(0);
   if (wake) { wake.release(); wake = null; }
@@ -522,7 +572,7 @@ function stopRide(text) {
 function tick() {
   const now = performance.now(), dt = Math.min(2, (now - last) / 1000); last = now;
   if (virtual && vclock.playing) vclock.t = Math.min(vclock.t + vclock.rate * dt, V.duration() || 1e9);
-  if (ride.demo && ride.running) simulate(dt);
+  if (ride.demo && ride.running) { if (ride.paused) { sim.speed = 0; sim.power = 0; sim.cad = 0; } else simulate(dt); }
   const vRaw = ride.demo ? sim.speed : (qz.connected ? (now - qz.lastRx > 5000 ? 0 : qz.speed) : +$('testSpeed').value);
   ride.vSm += 0.35 * (vRaw - ride.vSm);
   let tv = 0, rate = 1, playing = false;
@@ -531,7 +581,7 @@ function tick() {
   let dVid = 0, vRider = 0, errM = 0;
   if (R) { dVid = distAtTime(tg); vRider = riderKmh(tg); }
 
-  if (ride.running && R) {
+  if (ride.running && R && !ride.paused) {
     if (follow && !virtual && playing && lastTv != null && now > selfSeekUntil && Math.abs(tv - (lastTv + rate * dt)) > 2.5) { rebase('You moved the video'); dVid = distAtTime(tg); }
     lastTv = playing ? tv : null;
     ride.dUser += ride.vSm / 3.6 * dt;
@@ -569,7 +619,7 @@ function tick() {
 
 /* ---------- display ---------- */
 function render(dVid, vRider, errM, rate, tv) {
-  const follow = cfg.mode === 'follow', showUser = ride.running && follow;
+  const follow = cfg.mode === 'follow', showUser = ride.running && !ride.paused && follow;
   const speedShown = ride.demo ? sim.speed : (qz.connected ? qz.speed : +$('testSpeed').value);
   const src = ride.demo ? sim : (qz.connected ? qz : null);
   $('mSpeed').textContent = (ride.demo || qz.connected || speedShown > 0) ? speedShown.toFixed(1) : '–';
@@ -581,16 +631,17 @@ function render(dVid, vRider, errM, rate, tv) {
   $('sRider').textContent = R ? vRider.toFixed(1) : '–';
   $('sRate').textContent = rate.toFixed(2) + '×';
   $('sGap').textContent = showUser ? (errM >= 0 ? '+' : '−') + Math.abs(Math.round(errM)) : '–';
-  const g = R ? (ride.running ? ride.gSm : clamp(gradeAt(dVid) * cfg.strength / 100, cfg.maxDown, cfg.maxUp)) : 0;
+  const g = R ? (ride.running && !ride.paused ? ride.gSm : clamp(gradeAt(dVid) * cfg.strength / 100, cfg.maxDown, cfg.maxUp)) : 0;
   const abs = Math.abs(g).toFixed(1), txt = g < -0.05 ? '−' + abs : abs;
   const gn = $('gradeNum'); gn.textContent = txt; gn.classList.toggle('long', txt.length >= 5);
   const sg = $('sign'); sg.classList.toggle('down', g <= -0.5); sg.classList.toggle('flat', Math.abs(g) < 0.5);
   if (virtual) $('videoEmpty').textContent = 'Demo without a video\n' + fmtTime(tv) + ' on the simulated clock';
   if (performance.now() > msgUntil) { $('msg').textContent = hint(); $('msg').classList.remove('warn'); }
-  drawProfile(dVid);
+  drawProfile(dVid); updateInspect();
 }
 const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 function hint() {
+  if (ride.running && ride.paused) return 'Ride paused. Press Resume ride, or play the video, to carry on.';
   if (framed) return 'Bluetooth is blocked because Ridesync is open inside another page or preview. Open its address directly in Chrome.';
   if (ride.demo) return 'Demo ride: speed, power and heart rate are simulated. Nothing is sent to QZ.' + (cfg.mode === 'normal' ? ' The video plays at normal speed.' : '');
   if (!navigator.bluetooth) return 'This browser can’t use Bluetooth. Open Ridesync in Chrome on Android.';
@@ -621,7 +672,12 @@ function drawProfile(dVid) {
     c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(px, pt - 6); c.lineTo(px, h - pb); c.stroke();
     c.beginPath(); c.arc(px, py, 6, 0, 7); if (ring) { c.fillStyle = '#20262B'; c.fill(); c.stroke(); } else { c.fillStyle = col; c.fill(); } };
   mark(dVid, '#EEF0F1', false);
-  if (ride.running) mark(ride.dUser, '#FFC629', true);
+  if (ride.running && cfg.mode === 'follow' && !ride.paused) mark(ride.dUser, '#FFC629', true);
+  if (insp.on) {
+    const px = x(clamp(insp.d, 0, R.total)), py = y(R.Es[clamp(Math.round(insp.d / STEP), 0, N - 1)]);
+    c.save(); c.setLineDash([4, 4]); c.strokeStyle = '#EEF0F1'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, pt - 6); c.lineTo(px, h - pb); c.stroke(); c.restore();
+    c.beginPath(); c.arc(px, py, 5, 0, 7); c.fillStyle = '#20262B'; c.fill(); c.strokeStyle = '#EEF0F1'; c.lineWidth = 2; c.stroke();
+  }
 }
 
 /* ---------- wiring ---------- */
@@ -645,6 +701,17 @@ $('btnQzAll').onclick = () => connectQz(true);
 $('btnQzOff').onclick = disconnectQz;
 $('btnRide').onclick = () => ride.running ? stopRide() : startRide(false);
 $('btnDemo').onclick = () => startRide(true);
+$('btnPause').onclick = () => ride.paused ? resumeRide(false) : pauseRide(false);
+$('btnJump').onclick = () => jumpTo(insp.d);
+$('btnClear').onclick = () => { insp.on = false; insp.drag = false; updateInspect(); };
+(() => {
+  const cv = $('profile');
+  const at = e => { const r = cv.getBoundingClientRect(); return clamp((e.clientX - r.left - 10) / Math.max(1, r.width - 20), 0, 1) * R.total; };
+  cv.addEventListener('pointerdown', e => { if (!R) return; try { cv.setPointerCapture(e.pointerId); } catch (x) {} insp.on = true; insp.drag = true; insp.d = at(e); updateInspect(); });
+  cv.addEventListener('pointermove', e => { if (R && insp.drag) { insp.d = at(e); updateInspect(); } });
+  const end = () => { insp.drag = false; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+})();
 const modeHints = { follow: 'The video speeds up and slows down with you, so you stay level with the rider.', normal: 'The video always plays at normal speed. Resistance still follows the rider’s position, but your timing can drift from the rider’s real timing.' };
 $('mode').value = cfg.mode; $('modeHint').textContent = modeHints[cfg.mode] || '';
 $('mode').onchange = () => {
