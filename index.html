@@ -88,6 +88,16 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
   .right{border-left:1px solid var(--rule)}
   .dash{grid-template-columns:120px 1fr}
 }
+input[type=password]{width:100%;min-height:46px;padding:8px 12px;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+.second.three{grid-template-columns:repeat(3,1fr)}
+#lapList{white-space:pre-line}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(10,13,15,.72);display:grid;align-items:end;justify-items:center}
+.sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--tarmac);border:1px solid var(--rule);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.sheet h2{margin:0;font:700 28px var(--num)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px 12px}
+.sum .v{font:600 30px/1 var(--num);font-variant-numeric:tabular-nums}
+.sum .l{font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -103,7 +113,7 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
       <div class="m"><div class="v" id="iEle">–</div><div class="l">Elevation (m)</div></div>
       <div class="m"><div class="v" id="iGrade">–</div><div class="l">Grade (%)</div></div>
       <div class="m"><div class="v" id="iTime">–</div><div class="l">Route time</div></div>
-      <div class="iBtns"><button class="btn small primary" id="btnJump">Jump video here</button><button class="btn small" id="btnClear">Close</button></div>
+      <div class="iBtns"><button class="btn small primary" id="btnJump">Jump video here</button><button class="btn small" id="btnLoopS">Set as loop start</button><button class="btn small" id="btnLoopE">Set as loop end</button><button class="btn small" id="btnClear">Close</button></div>
     </div>
   </section>
 
@@ -125,6 +135,12 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
       <div class="m"><div class="v" id="sRider">–</div><div class="l">Rider (km/h)</div></div>
       <div class="m"><div class="v" id="sRate">1.00×</div><div class="l">Video speed</div></div>
       <div class="m"><div class="v" id="sGap">0</div><div class="l">Gap (m)</div></div>
+    </div>
+
+    <div class="second three" id="lapRow" hidden>
+      <div class="m"><div class="v" id="lapNo">1</div><div class="l">Lap</div></div>
+      <div class="m"><div class="v" id="lapTime">0:00</div><div class="l">Lap time</div></div>
+      <div class="m"><div class="v" id="lapBest">–</div><div class="l">Best lap</div></div>
     </div>
 
     <details id="setup" open>
@@ -163,13 +179,45 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
           <p class="hint">If the rider is already moving when the GPX begins, leave this at 0:00. If the video has an intro, scrub to the moment the rider sets off and press the button.</p>
         </div>
         <div class="field">
-          <button class="btn" id="btnDemo" style="justify-self:start">Try a demo ride</button>
+          <div class="row">
+            <button class="btn" id="btnDemo">Try a demo ride</button>
+            <button class="btn" id="btnDemoLaps">Demo with laps</button>
+            <button class="btn" id="btnLast" hidden>Last ride</button>
+          </div>
           <p class="hint">Simulated speed, power and heart rate, so you can see how it behaves without QZ. It uses your video and route if you’ve loaded them. If not, a built-in route and a simulated clock stand in. Nothing is sent to QZ.</p>
         </div>
         <div class="row">
           <button class="btn small" id="btnQzAll">Can’t see QZ? Show all devices</button>
           <button class="btn small" id="btnQzOff" hidden>Disconnect QZ</button>
         </div>
+      </div>
+    </details>
+
+    <details id="loopBox">
+      <summary>Loop a section</summary>
+      <div class="body">
+        <p class="hint" id="loopInfo"></p>
+        <p class="hint">To set the points, touch the elevation profile where the section begins, press “Set as loop start”, then do the same for the end.</p>
+        <label class="check"><input type="checkbox" id="loopOn"> Repeat this section during rides</label>
+        <div class="field"><label for="lapTarget">Laps to ride (optional)</label><input type="number" id="lapTarget" min="0" step="1" inputmode="numeric" placeholder="No limit">
+          <p class="hint">Leave empty to keep looping until you stop. With a number, the ride ends and the session is saved once you finish that many laps.</p></div>
+        <div class="row"><button class="btn small" id="btnLoopClear">Clear loop</button></div>
+        <p class="hint" id="lapList">No laps yet.</p>
+      </div>
+    </details>
+
+    <details id="icuBox">
+      <summary>Intervals.icu</summary>
+      <div class="body">
+        <p class="hint">Create an API key on intervals.icu under Settings, then Developer Settings. The key is stored only in this browser. Without a key you can still download each ride as a file and upload it by hand.</p>
+        <div class="field"><label for="icuId">Athlete ID</label><input type="text" id="icuId" placeholder="0" autocomplete="off" autocapitalize="off">
+          <p class="hint">Leave empty (or 0) to use the account the key belongs to, or enter an ID like i123456.</p></div>
+        <div class="field"><label for="icuKey">API key</label><input type="password" id="icuKey" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <label class="check"><input type="checkbox" id="icuShow"> Show the key</label></div>
+        <label class="check"><input type="checkbox" id="icuAuto"> Upload automatically when a ride ends</label>
+        <label class="check"><input type="checkbox" id="icuVirtual"> Mark uploads as Virtual Ride</label>
+        <label class="check"><input type="checkbox" id="icuMap"> Include the route’s map position in the file</label>
+        <div class="row"><button class="btn small" id="btnIcuTest">Test connection</button><span class="hint" id="icuTestMsg"></span></div>
       </div>
     </details>
 
@@ -200,6 +248,30 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
   </section>
 </main>
 
+<div class="overlay" id="sessDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sessTitle">
+  <div class="sheet">
+    <h2 id="sessTitle">Ride finished</h2>
+    <div class="sum">
+      <div class="m"><div class="v" id="sTime">0:00</div><div class="l">Time</div></div>
+      <div class="m"><div class="v" id="sKm">0.0</div><div class="l">Distance (km)</div></div>
+      <div class="m"><div class="v" id="sPw">–</div><div class="l">Avg power (W)</div></div>
+      <div class="m"><div class="v" id="sHrA">–</div><div class="l">Avg heart rate</div></div>
+      <div class="m" id="sLapsBox"><div class="v" id="sLaps">0</div><div class="l">Laps</div></div>
+    </div>
+    <div class="field"><label for="sessName">Activity name</label><input type="text" id="sessName" autocomplete="off"></div>
+    <p class="hint" id="sessMsg"></p>
+    <div class="row">
+      <button class="btn primary" id="btnUpload">Upload to Intervals.icu</button>
+      <button class="btn" id="btnDownload">Download file</button>
+      <a class="btn" id="icuLink" hidden target="_blank" rel="noopener">Open on Intervals.icu</a>
+    </div>
+    <div class="row">
+      <button class="btn small" id="btnSessClose">Not now</button>
+      <button class="btn small" id="btnDiscard">Discard ride</button>
+    </div>
+  </div>
+</div>
+
 <footer class="bar">
   <button class="btn primary" id="btnQz"><span class="dot" id="qzDot"></span><span id="qzTxt">Connect QZ</span></button>
   <button class="btn" id="btnPause" disabled>Pause ride</button>
@@ -214,7 +286,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const fmtTime = s => { const sg = s < 0 ? '−' : ''; s = Math.abs(s); const m = Math.floor(s / 60); return sg + m + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
 
 /* ---------- settings ---------- */
-const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {} };
+const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {}, loops: {}, lapTarget: 0, icuId: '', icuKey: '', icuAuto: false, icuVirtual: true, icuMap: true };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('ridesync') || '{}')); } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('ridesync', JSON.stringify(cfg)); } catch (e) {} };
 
@@ -248,12 +320,13 @@ function parseGpx(text) {
     pts.push({ lat, lon, ele: e ? parseFloat(e.textContent) : NaN, t: t ? Date.parse(t.textContent) : NaN });
   }
   if (pts.length < 2) throw new Error('No track points found in that file.');
-  const n = pts.length, D = new Float64Array(n), E = new Float64Array(n), T = new Float64Array(n);
+  const n = pts.length, D = new Float64Array(n), E = new Float64Array(n), T = new Float64Array(n), LAT = new Float64Array(n), LON = new Float64Array(n);
   let timed = 0, t0 = NaN, lastE = NaN;
   for (const p of pts) if (isFinite(p.t)) { timed++; if (isNaN(t0)) t0 = p.t; }
   const hasTime = timed >= n * 0.9;
   const hasEle = pts.filter(p => isFinite(p.ele)).length >= n * 0.5;
   for (let i = 0; i < n; i++) {
+    LAT[i] = pts[i].lat; LON[i] = pts[i].lon;
     D[i] = i ? D[i - 1] + hav(pts[i - 1], pts[i]) : 0;
     if (isFinite(pts[i].ele)) lastE = pts[i].ele;
     E[i] = isFinite(lastE) ? lastE : 0;
@@ -261,7 +334,7 @@ function parseGpx(text) {
     T[i] = i ? Math.max(tt, T[i - 1]) : 0;
   }
   if (hasEle) { const first = pts.find(p => isFinite(p.ele)).ele; for (let i = 0; i < n && !isFinite(pts[i].ele); i++) E[i] = first; }
-  const r = { D, E, T, total: D[n - 1], hasTime, hasEle, synth: false };
+  const r = { D, E, T, LAT, LON, total: D[n - 1], hasTime, hasEle, synth: false };
   let i = 0; while (i < n - 1 && D[i] < 8) i++; r.tMove = T[i];
   return r;
 }
@@ -290,6 +363,14 @@ function gradeAt(d) {
   if (!R || !R.hasEle) return 0;
   const k = clamp(d / STEP, 0, R.G.length - 1), i = Math.floor(k), f = k - i;
   return R.G[i] + ((R.G[Math.min(i + 1, R.G.length - 1)] - R.G[i]) * f);
+}
+function posAt(d) {
+  if (!R || !R.LAT) return null;
+  const D = R.D, n = D.length - 1;
+  if (d <= 0) return [R.LAT[0], R.LON[0]];
+  if (d >= R.total) return [R.LAT[n], R.LON[n]];
+  const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0;
+  return [R.LAT[i - 1] + (R.LAT[i] - R.LAT[i - 1]) * f, R.LON[i - 1] + (R.LON[i] - R.LON[i - 1]) * f];
 }
 function distAtTime(t) {
   const T = R.T, D = R.D;
@@ -336,7 +417,7 @@ function makePlayer() {
 function loadVideo() {
   const id = parseVideoId($('yturl').value);
   if (!id) return say('Paste a full YouTube link, for example https://www.youtube.com/watch?v=…', 8000, true);
-  videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); $('s0val').textContent = fmtTime(s0());
+  videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); $('s0val').textContent = fmtTime(s0()); loadLoop();
   log('Video: ' + id);
   if (ytReady) makePlayer(); else say('Loading the YouTube player…', 4000);
 }
@@ -476,7 +557,7 @@ function disconnectQz() { const d = qz.dev; qz.dev = null; if (d && d.gatt.conne
 function setQzUi(text, on) { $('qzTxt').textContent = text; $('qzDot').classList.toggle('on', on); $('btnQz').disabled = on; $('btnQzOff').hidden = !qz.dev; }
 
 /* ---------- ride logic ---------- */
-const ride = { running: false, paused: false, demo: false, dUser: 0, vSm: 0, gSm: 0, gSent: null, gSentAt: 0 };
+const ride = { running: false, paused: false, demo: false, demoLaps: false, dUser: 0, vSm: 0, gSm: 0, gSent: null, gSentAt: 0 };
 const sim = { t: 0, speed: 0, power: null, cad: null, hr: null };
 let last = performance.now(), lastTv = null, lowSince = null, pausedByUs = false, selfSeekUntil = 0, lastSeekAt = 0, rateSm = 1, checkAt = 0, lastReq = 1, wake = null;
 const off = () => virtual ? 0 : s0();
@@ -512,6 +593,7 @@ function pauseRide(fromVideo) {
 }
 function resumeRide(fromVideo) {
   if (!ride.running || !ride.paused) return;
+  if (rec) rec.seg++;
   ride.paused = false; pausedByUs = false; lowSince = null; lastTv = null; sim.t = 0;
   if (!fromVideo) { weResumed = true; V.play(); }
   rebase('Ride resumed');
@@ -537,7 +619,207 @@ function jumpTo(d) {
   log('Jumped video to ' + fmtTime(t) + ' (route ' + (d / 1000).toFixed(2) + ' km).'); say('Jumped to ' + (d / 1000).toFixed(2) + ' km.', 3000);
 }
 
-function startRide(demo) {
+/* ---------- loop a section ---------- */
+const loop = { s: null, e: null, on: true };
+let savedLoop = null, loopArmed = true, lastLoopJump = 0;
+const loopActive = () => !!(loop.on && loop.s != null && loop.e != null && loop.e > loop.s && R && loop.e <= R.total + 1);
+const lapTargetNow = () => ride.demoLaps ? 2 : (parseInt(cfg.lapTarget, 10) || 0);
+const kmTxt = d => (d / 1000).toFixed(2) + ' km';
+function loadLoop() {
+  const l = videoId && cfg.loops[videoId];
+  loop.s = l ? l.s : null; loop.e = l ? l.e : null; loop.on = l ? l.on !== false : true; updateLoopUi();
+}
+function saveLoop() { if (videoId && !ride.demoLaps) { cfg.loops[videoId] = { s: loop.s, e: loop.e, on: loop.on }; saveCfg(); } }
+function updateLoopUi() {
+  let t;
+  if (loop.s == null && loop.e == null) t = 'No loop set yet.';
+  else t = 'Start ' + (loop.s == null ? 'not set' : kmTxt(loop.s)) + ', end ' + (loop.e == null ? 'not set' : kmTxt(loop.e)) + (loop.s != null && loop.e != null && loop.e > loop.s ? '. Section length ' + kmTxt(loop.e - loop.s) + '.' : '.');
+  $('loopInfo').textContent = t; $('loopOn').checked = loop.on;
+}
+function setLoopPoint(which) {
+  if (!R) return say('Load the GPX first.', 5000, true);
+  if (ride.running) return say('Stop the ride to change the loop.', 5000, true);
+  const d = Math.round(insp.d);
+  if (which === 's') {
+    loop.s = d; const cleared = loop.e != null && loop.e < d + 100; if (cleared) loop.e = null;
+    say('Loop start set at ' + kmTxt(d) + (cleared ? '. Now set the end.' : '.'), 5000);
+  } else {
+    if (loop.s != null && d < loop.s + 100) return say('The loop end has to be at least 100 m after the start.', 6000, true);
+    loop.e = d; say('Loop end set at ' + kmTxt(d) + '.', 5000);
+  }
+  loop.on = true; saveLoop(); updateLoopUi();
+}
+function updateLapList() {
+  const laps = rec ? rec.laps : (lastSess ? lastSess.laps : []);
+  $('lapList').textContent = laps.length ? laps.map((l, i) => 'Lap ' + (i + 1) + ': ' + fmtClock(l.sec)).join('\n') : 'No laps yet.';
+}
+function updateLapRow() {
+  const show = !!(ride.running && rec && loopActive()); $('lapRow').hidden = !show; if (!show) return;
+  const t = lapTargetNow(), laps = rec.laps;
+  $('lapNo').textContent = (laps.length + 1) + (t > 0 ? ' / ' + t : '');
+  $('lapTime').textContent = fmtClock(rec.lapSec);
+  $('lapBest').textContent = laps.length ? fmtClock(Math.min(...laps.map(l => l.sec))) : '–';
+}
+function jumpToLoopStart(now) {
+  const t = clamp(timeAtDist(loop.s) + off(), 0, (V.duration() || 1e9) - 1);
+  V.seek(t); ride.dUser = loop.s; lastTv = null; selfSeekUntil = now + 3000; lastSeekAt = now; lastLoopJump = now; loopArmed = false;
+}
+function completeLap(now) {
+  const n = rec.laps.length + 1, sec = rec.lapSec;
+  rec.laps.push({ sec, start: rec.lapStartSample, end: rec.samples.length });
+  rec.lapStartSample = rec.samples.length; rec.lapSec = 0;
+  const best = Math.min(...rec.laps.map(l => l.sec));
+  say('Lap ' + n + ' done: ' + fmtClock(sec) + (n > 1 && sec <= best ? ' (best so far)' : ''), 7000);
+  log('Lap ' + n + ' done in ' + fmtClock(sec) + '.'); updateLapList();
+  const target = lapTargetNow();
+  if (target > 0 && n >= target) { stopRide('All ' + n + (n === 1 ? ' lap' : ' laps') + ' done. Nice work.'); return; }
+  jumpToLoopStart(now);
+}
+
+/* ---------- recording and sessions ---------- */
+const PKEY = 'ridesync_session';
+let rec = null, lastSess = null, dlgSess = null;
+const newRec = () => ({ start: Date.now(), samples: [], laps: [], lapSec: 0, lapStartSample: 0, dist: 0, activeSec: 0, acc: 0, seg: 0, ended: false, synced: false, handled: false, name: '', videoId: videoId || '' });
+const saveSess = r => { try { localStorage.setItem(PKEY, JSON.stringify(r)); } catch (e) {} };
+const clearSess = () => { try { localStorage.removeItem(PKEY); } catch (e) {} };
+function pushSample(vRaw, dVid) {
+  const k = clamp(Math.round(dVid / STEP), 0, R.Es.length - 1), pos = posAt(dVid), src = ride.demo ? sim : (qz.connected ? qz : null);
+  rec.samples.push([Date.now(), Math.round(vRaw * 100) / 100, src && src.power != null ? Math.round(src.power) : null, src && src.cad != null ? Math.round(src.cad) : null, src && src.hr != null ? src.hr : null,
+    Math.round(rec.dist * 10) / 10, R.hasEle ? Math.round(R.Es[k] * 10) / 10 : null, pos ? +pos[0].toFixed(6) : null, pos ? +pos[1].toFixed(6) : null, rec.seg]);
+  if (rec.samples.length % 15 === 0) saveSess(rec);
+}
+function summarize(r) {
+  const S = r.samples; let pw = 0, pn = 0, hr = 0, hn = 0;
+  for (const s of S) { if (s[2] != null) { pw += s[2]; pn++; } if (s[4] != null) { hr += s[4]; hn++; } }
+  return { sec: Math.round(r.activeSec || S.length), km: (S.length ? S[S.length - 1][5] : 0) / 1000, pw: pn ? Math.round(pw / pn) : null, hr: hn ? Math.round(hr / hn) : null, laps: r.laps.length };
+}
+function lapRanges(r) {
+  const n = r.samples.length, out = []; let from = 0;
+  for (const l of r.laps) { if (l.end > l.start) out.push({ a: l.start, b: l.end }); from = l.end; }
+  if (from < n) { if (out.length && n - from < 10) out[out.length - 1].b = n; else out.push({ a: from, b: n }); }
+  if (!out.length) out.push({ a: 0, b: n });
+  return out;
+}
+const xmlEsc = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
+function buildTcx(r) {
+  const S = r.samples, iso = ms => new Date(ms).toISOString(), map = cfg.icuMap;
+  const tp = s => '<Trackpoint>\n<Time>' + iso(s[0]) + '</Time>\n'
+    + (map && s[7] != null ? '<Position><LatitudeDegrees>' + s[7] + '</LatitudeDegrees><LongitudeDegrees>' + s[8] + '</LongitudeDegrees></Position>\n' : '')
+    + (s[6] != null ? '<AltitudeMeters>' + s[6] + '</AltitudeMeters>\n' : '')
+    + '<DistanceMeters>' + s[5] + '</DistanceMeters>\n'
+    + (s[4] != null && s[4] > 0 ? '<HeartRateBpm><Value>' + Math.min(255, s[4]) + '</Value></HeartRateBpm>\n' : '')
+    + (s[3] != null ? '<Cadence>' + clamp(s[3], 0, 254) + '</Cadence>\n' : '')
+    + '<Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Speed>' + (s[1] / 3.6).toFixed(2) + '</Speed>' + (s[2] != null ? '<Watts>' + Math.max(0, s[2]) + '</Watts>' : '') + '</TPX></Extensions>\n</Trackpoint>\n';
+  let x = '<?xml version="1.0" encoding="UTF-8"?>\n<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2 http://www.garmin.com/xmlschemas/TrainingCenterDatabasev2.xsd">\n<Activities>\n<Activity Sport="Biking">\n<Id>' + iso(S[0][0]) + '</Id>\n';
+  for (const { a, b } of lapRanges(r)) {
+    const L = S.slice(a, b); if (!L.length) continue;
+    let maxSpd = 0, hrS = 0, hrN = 0, hrMax = 0, cS = 0, cN = 0, wS = 0;
+    for (const s of L) { maxSpd = Math.max(maxSpd, s[1]); if (s[4] != null && s[4] > 0) { hrS += s[4]; hrN++; hrMax = Math.max(hrMax, s[4]); } if (s[3] != null) { cS += s[3]; cN++; } if (s[2] != null) wS += s[2]; }
+    const dist = L[L.length - 1][5] - (a > 0 ? S[a - 1][5] : 0);
+    x += '<Lap StartTime="' + iso(L[0][0]) + '">\n<TotalTimeSeconds>' + L.length + '</TotalTimeSeconds>\n<DistanceMeters>' + dist.toFixed(1) + '</DistanceMeters>\n<MaximumSpeed>' + (maxSpd / 3.6).toFixed(2) + '</MaximumSpeed>\n<Calories>' + Math.round(wS / 1000) + '</Calories>\n'
+      + (hrN ? '<AverageHeartRateBpm><Value>' + Math.round(hrS / hrN) + '</Value></AverageHeartRateBpm>\n<MaximumHeartRateBpm><Value>' + Math.min(255, hrMax) + '</Value></MaximumHeartRateBpm>\n' : '')
+      + '<Intensity>Active</Intensity>\n' + (cN ? '<Cadence>' + clamp(Math.round(cS / cN), 0, 254) + '</Cadence>\n' : '') + '<TriggerMethod>Manual</TriggerMethod>\n';
+    let seg = null;
+    for (const s of L) { if (s[9] !== seg) { if (seg !== null) x += '</Track>\n'; x += '<Track>\n'; seg = s[9]; } x += tp(s); }
+    x += '</Track>\n</Lap>\n';
+  }
+  return x + '<Notes>' + xmlEsc(r.name || 'Ridesync ride') + '</Notes>\n</Activity>\n</Activities>\n</TrainingCenterDatabase>\n';
+}
+const pad2 = n => String(n).padStart(2, '0');
+function fileName(r) { const d = new Date(r.start); return 'ridesync-' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()); }
+function downloadTcx(r) {
+  r.name = $('sessName').value.trim() || r.name;
+  const url = URL.createObjectURL(new Blob([buildTcx(r)], { type: 'application/vnd.garmin.tcx+xml' }));
+  const a = document.createElement('a'); a.href = url; a.download = fileName(r) + '.tcx'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  r.handled = true; clearSess(); log('Downloaded ' + fileName(r) + '.tcx');
+  setSessMsg('File saved to your downloads. Upload it on intervals.icu to finish.');
+}
+function defaultName(r) {
+  let t = ''; try { if (!virtual && realReady()) t = player.getVideoData().title || ''; } catch (e) {}
+  t = (t || 'Ridesync ride').slice(0, 80);
+  return r.laps.length ? t + ' (' + r.laps.length + (r.laps.length === 1 ? ' lap)' : ' laps)') : t;
+}
+function endSession(wasDemo) {
+  const r = rec; rec = null;
+  if (!r || wasDemo) { updateLapList(); return; }
+  if (r.samples.length < 20) { say('That ride was too short to save.', 6000); clearSess(); return; }
+  r.ended = true; r.endMs = Date.now(); r.name = defaultName(r);
+  lastSess = r; saveSess(r); updateLapList(); showSession(r, false);
+  if (cfg.icuAuto && cfg.icuKey) uploadSession(r);
+}
+const setSessMsg = t => { $('sessMsg').textContent = t; };
+function showSession(r, recovered) {
+  dlgSess = r; const s = summarize(r);
+  $('sessTitle').textContent = recovered ? 'Recovered ride' : 'Ride finished';
+  $('sTime').textContent = fmtClock(s.sec); $('sKm').textContent = s.km.toFixed(1);
+  $('sPw').textContent = s.pw != null ? s.pw : '–'; $('sHrA').textContent = s.hr != null ? s.hr : '–';
+  $('sLapsBox').hidden = !s.laps; $('sLaps').textContent = s.laps;
+  $('sessName').value = r.name;
+  $('icuLink').hidden = !r.activityId; if (r.activityId) $('icuLink').href = 'https://intervals.icu/activities/' + encodeURIComponent(r.activityId);
+  setSessMsg(r.synced ? 'Uploaded to Intervals.icu.' : (cfg.icuKey ? 'Sync this ride with Intervals.icu?' : 'Sync this ride with Intervals.icu? Add your API key under Intervals.icu settings to upload from here, or download the file and upload it by hand.'));
+  $('btnUpload').disabled = !!r.synced; $('btnDownload').disabled = false; $('sessDlg').hidden = false; $('btnLast').hidden = false;
+  if ($('btnUpload').focus) $('btnUpload').focus();
+}
+function closeSess() { $('sessDlg').hidden = true; }
+
+/* ---------- Intervals.icu ---------- */
+const icuUrl = path => 'https://intervals.icu/api/v1' + path;
+const icuAth = () => encodeURIComponent((cfg.icuId || '0').trim() || '0');
+const icuAuth = () => 'Basic ' + btoa('API_KEY:' + cfg.icuKey.trim());
+function icuStatusError(status) {
+  if (status === 401) return 'Intervals.icu didn’t accept the API key. Check the key and the athlete ID.';
+  if (status === 403) return 'Intervals.icu says this key isn’t allowed to do that.';
+  return 'Intervals.icu returned an error (' + status + ').';
+}
+async function icuUpload(r) {
+  let res;
+  try {
+    const fd = new FormData(); fd.append('file', new Blob([buildTcx(r)], { type: 'application/xml' }), fileName(r) + '.tcx');
+    res = await fetch(icuUrl('/athlete/' + icuAth() + '/activities'), { method: 'POST', headers: { Authorization: icuAuth() }, body: fd });
+  } catch (e) { throw new Error('Couldn’t reach Intervals.icu from the browser (network problem or a blocked request).'); }
+  if (!res.ok) throw new Error(icuStatusError(res.status));
+  let body = null; try { body = await res.json(); } catch (e) {}
+  const id = Array.isArray(body) && body[0] ? body[0].id : null, created = res.status === 201;
+  log('Intervals.icu upload: HTTP ' + res.status + (id ? ', activity ' + id : ''));
+  if (created && id) {
+    try {
+      const upd = { name: r.name, description: 'Recorded with Ridesync' + (r.videoId ? '. Video: https://youtu.be/' + r.videoId : '.') };
+      if (cfg.icuVirtual) upd.type = 'VirtualRide';
+      const pr = await fetch(icuUrl('/activity/' + encodeURIComponent(id)), { method: 'PUT', headers: { Authorization: icuAuth(), 'Content-Type': 'application/json' }, body: JSON.stringify(upd) });
+      log('Intervals.icu name and type update: HTTP ' + pr.status);
+    } catch (e) { log('Couldn’t set the activity name and type: ' + e.message); }
+  }
+  return { created, id };
+}
+async function uploadSession(r) {
+  if (!cfg.icuKey) { closeSess(); openIcu(); return say('Add your Intervals.icu API key first.', 8000, true); }
+  r.name = $('sessName').value.trim() || r.name;
+  $('btnUpload').disabled = true; $('btnDownload').disabled = true; setSessMsg('Uploading to Intervals.icu…');
+  try {
+    const res = await icuUpload(r);
+    if (res.created) { r.synced = true; r.activityId = res.id || null; clearSess(); setSessMsg('Uploaded to Intervals.icu.'); }
+    else { setSessMsg('Intervals.icu didn’t create a new activity. It may already have this ride, or it couldn’t read the file. Download the file to upload it by hand if it isn’t there.'); $('btnUpload').disabled = false; }
+  } catch (e) { setSessMsg(e.message + ' You can still download the file and upload it by hand.'); $('btnUpload').disabled = false; log('Upload failed: ' + e.message); }
+  $('btnDownload').disabled = false;
+  if (dlgSess === r && r.activityId) { $('icuLink').hidden = false; $('icuLink').href = 'https://intervals.icu/activities/' + encodeURIComponent(r.activityId); }
+}
+async function icuTest() {
+  const out = $('icuTestMsg');
+  if (!cfg.icuKey) { out.textContent = 'Enter your API key first.'; return; }
+  out.textContent = 'Testing…';
+  try {
+    const res = await fetch(icuUrl('/athlete/' + icuAth()), { headers: { Authorization: icuAuth() } });
+    if (!res.ok) { out.textContent = icuStatusError(res.status); return; }
+    let j = null; try { j = await res.json(); } catch (e) {}
+    const a = j && (j.athlete || j), nm = a && (a.name || a.firstname);
+    out.textContent = 'Connected' + (nm ? ' as ' + nm : '') + '.';
+  } catch (e) { out.textContent = 'Couldn’t reach Intervals.icu from the browser. Check your connection.'; }
+}
+function openIcu() { $('icuBox').open = true; if ($('icuBox').scrollIntoView) $('icuBox').scrollIntoView(); }
+
+function startRide(demo, opts) {
+  if (!demo && lastSess && !lastSess.synced && !lastSess.handled && !confirm('Your last ride hasn’t been uploaded or downloaded. Start a new ride and discard it?')) { showSession(lastSess, false); return; }
   if (demo) {
     if (!R) { R = demoRoute(); buildGrid(); $('gpxInfo').textContent = 'Demo route: ' + (R.total / 1000).toFixed(1) + ' km, built in. Choose a GPX file to replace it.'; }
     virtual = !realReady(); setVirtualUi(virtual);
@@ -547,26 +829,33 @@ function startRide(demo) {
     if (!R || R.isDemo) return say('Choose the GPX file first (Ride setup).', 6000, true);
     virtual = false;
   }
-  ride.demo = !!demo;
+  ride.demo = !!demo; ride.demoLaps = !!(demo && opts && opts.laps);
+  if (ride.demoLaps) { savedLoop = { s: loop.s, e: loop.e, on: loop.on }; loop.s = 900; loop.e = 1900; loop.on = true; }
   if (!R.hasTime && !R.synth) {
     const dur = virtual ? R.total / (25 / 3.6) : V.duration();
     if (dur > 0) { synthTimes(dur); log('GPX has no timestamps; spreading the route evenly over the video.'); }
   }
+  rec = newRec(); rec.demo = !!demo; loopArmed = true;
   ride.running = true; ride.dUser = distAtTime(V.time() - off()); ride.vSm = 0; rateSm = 1; lastTv = null; pausedByUs = false; lowSince = null; sim.t = 0;
+  if (loopActive()) { jumpToLoopStart(performance.now()); log('Loop mode: lap 1 starts at ' + kmTxt(loop.s) + '.'); }
   ride.gSm = clamp(gradeAt(ride.dUser) * cfg.strength / 100, cfg.maxDown, cfg.maxUp); ride.gSent = null;
   V.setRate(1); weResumed = true; V.play();
   if (!demo && qz.connected) ctrlWrite([0x07]);
-  ride.paused = false; setPauseUi(); $('btnRide').textContent = 'Stop ride'; $('btnDemo').disabled = true; $('setup').open = false; keepAwake();
+  ride.paused = false; setPauseUi(); updateLapList(); $('btnRide').textContent = 'Stop ride'; setDemoBtns(true); $('setup').open = false; keepAwake();
   log((demo ? 'Demo ride' : 'Ride') + ' started at route ' + (ride.dUser / 1000).toFixed(2) + ' km, video speed: ' + (cfg.mode === 'follow' ? 'follow my pace' : 'normal') + '.');
 }
+const setDemoBtns = dis => { $('btnDemo').disabled = dis; $('btnDemoLaps').disabled = dis; };
 function stopRide(text) {
-  const wasDemo = ride.demo;
-  ride.running = false; ride.paused = false; ride.demo = false; setPauseUi(); $('btnRide').textContent = 'Start ride'; $('btnDemo').disabled = false;
+  const wasDemo = ride.demo, wasDemoLaps = ride.demoLaps;
+  ride.running = false; ride.paused = false; ride.demo = false; ride.demoLaps = false; setPauseUi(); $('btnRide').textContent = 'Start ride'; setDemoBtns(false);
   try { if (V.playing()) V.pause(); V.setRate(1); } catch (e) {}
   if (!wasDemo && qz.connected) sendGrade(0);
   if (wake) { wake.release(); wake = null; }
   if (wasDemo) { if (virtual) setVirtualUi(false); virtual = false; if (R && R.isDemo) { R = null; $('gpxInfo').textContent = 'No route loaded.'; } }
+  if (wasDemoLaps && savedLoop) { Object.assign(loop, savedLoop); savedLoop = null; }
+  updateLoopUi(); $('lapRow').hidden = true;
   if (text) say(text, 10000); log('Ride stopped.');
+  endSession(wasDemo);
 }
 
 function tick() {
@@ -612,7 +901,14 @@ function tick() {
       const q = Math.round(ride.gSm * 10) / 10;
       if (ride.gSent == null || Math.abs(q - ride.gSent) >= 0.2 || now - ride.gSentAt > 10000) { sendGrade(q); if (ride.gSent == null || Math.abs(q - ride.gSent) >= 0.2) log('Grade to QZ: ' + q.toFixed(1) + '%'); ride.gSent = q; ride.gSentAt = now; }
     }
-    if (dVid >= R.total - 3) stopRide('Route finished. Nice ride.');
+    if (rec) {
+      rec.activeSec += dt; rec.lapSec += dt; rec.dist += vRaw / 3.6 * dt; rec.acc += dt;
+      if (rec.acc >= 1) { rec.acc -= 1; pushSample(vRaw, dVid); }
+    }
+    if (loopActive()) {
+      if (!loopArmed) { if (dVid < loop.e - 20) loopArmed = true; else if (now - lastLoopJump > 6000) jumpToLoopStart(now); }
+      else if (rec && dVid >= loop.e) completeLap(now);
+    } else if (dVid >= R.total - 3) stopRide('Route finished. Nice ride.');
   }
   render(dVid, vRider, errM, rate, tv);
 }
@@ -637,7 +933,7 @@ function render(dVid, vRider, errM, rate, tv) {
   const sg = $('sign'); sg.classList.toggle('down', g <= -0.5); sg.classList.toggle('flat', Math.abs(g) < 0.5);
   if (virtual) $('videoEmpty').textContent = 'Demo without a video\n' + fmtTime(tv) + ' on the simulated clock';
   if (performance.now() > msgUntil) { $('msg').textContent = hint(); $('msg').classList.remove('warn'); }
-  drawProfile(dVid); updateInspect();
+  drawProfile(dVid); updateInspect(); updateLapRow();
 }
 const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 function hint() {
@@ -667,6 +963,12 @@ function drawProfile(dVid) {
   for (let i = stride; i < N; i += stride) {
     const g = R.G[i]; c.strokeStyle = g >= 1.5 ? '#FFC629' : g <= -1.5 ? '#7CC0EE' : '#9BA6AE';
     c.beginPath(); c.moveTo(x((i - stride) * STEP), y(R.Es[i - stride])); c.lineTo(x(i * STEP), y(R.Es[i])); c.stroke();
+  }
+  if (loop.s != null || loop.e != null) {
+    const col = '#62C17E';
+    if (loop.s != null && loop.e != null && loop.e > loop.s) { c.fillStyle = 'rgba(98,193,126,.14)'; c.fillRect(x(loop.s), pt - 6, x(loop.e) - x(loop.s), h - pt - pb + 6); }
+    const flag = (d, left) => { const px = x(clamp(d, 0, R.total)); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(px, pt - 6); c.lineTo(px, h - pb); c.stroke(); c.fillStyle = col; c.beginPath(); c.moveTo(px, pt - 6); c.lineTo(px + (left ? -10 : 10), pt - 1); c.lineTo(px, pt + 4); c.closePath(); c.fill(); };
+    if (loop.s != null) flag(loop.s, false); if (loop.e != null) flag(loop.e, true);
   }
   const mark = (d, col, ring) => { const e = R.Es[clamp(Math.round(d / STEP), 0, N - 1)], px = x(clamp(d, 0, R.total)), py = y(e);
     c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(px, pt - 6); c.lineTo(px, h - pb); c.stroke();
@@ -701,6 +1003,29 @@ $('btnQzAll').onclick = () => connectQz(true);
 $('btnQzOff').onclick = disconnectQz;
 $('btnRide').onclick = () => ride.running ? stopRide() : startRide(false);
 $('btnDemo').onclick = () => startRide(true);
+$('btnDemoLaps').onclick = () => startRide(true, { laps: true });
+$('btnLast').onclick = () => { if (lastSess) showSession(lastSess, false); };
+$('btnLoopS').onclick = () => setLoopPoint('s');
+$('btnLoopE').onclick = () => setLoopPoint('e');
+$('btnLoopClear').onclick = () => { if (ride.running) return say('Stop the ride to change the loop.', 5000, true); loop.s = null; loop.e = null; saveLoop(); updateLoopUi(); };
+$('loopOn').onchange = e => { if (ride.running) { e.target.checked = loop.on; return say('Stop the ride to change the loop.', 5000, true); } loop.on = e.target.checked; saveLoop(); };
+$('lapTarget').value = cfg.lapTarget > 0 ? cfg.lapTarget : '';
+$('lapTarget').onchange = e => { cfg.lapTarget = Math.max(0, parseInt(e.target.value, 10) || 0); e.target.value = cfg.lapTarget > 0 ? cfg.lapTarget : ''; saveCfg(); };
+$('icuId').value = cfg.icuId; $('icuKey').value = cfg.icuKey;
+$('icuId').onchange = e => { cfg.icuId = e.target.value.trim(); saveCfg(); };
+$('icuKey').onchange = e => { cfg.icuKey = e.target.value.trim(); saveCfg(); };
+$('icuShow').onchange = e => { $('icuKey').type = e.target.checked ? 'text' : 'password'; };
+[['icuAuto', 'icuAuto'], ['icuVirtual', 'icuVirtual'], ['icuMap', 'icuMap']].forEach(([id, k]) => { $(id).checked = !!cfg[k]; $(id).onchange = e => { cfg[k] = e.target.checked; saveCfg(); }; });
+$('btnIcuTest').onclick = () => { cfg.icuId = $('icuId').value.trim(); cfg.icuKey = $('icuKey').value.trim(); saveCfg(); icuTest(); };
+$('btnUpload').onclick = () => { if (dlgSess) uploadSession(dlgSess); };
+$('btnDownload').onclick = () => { if (dlgSess) downloadTcx(dlgSess); };
+$('btnSessClose').onclick = closeSess;
+$('btnDiscard').onclick = () => {
+  if (!dlgSess || !confirm('Discard this ride? It won’t be saved anywhere.')) return;
+  if (lastSess === dlgSess) { lastSess = null; $('btnLast').hidden = true; updateLapList(); }
+  dlgSess = null; clearSess(); closeSess();
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sessDlg').hidden) closeSess(); });
 $('btnPause').onclick = () => ride.paused ? resumeRide(false) : pauseRide(false);
 $('btnJump').onclick = () => jumpTo(insp.d);
 $('btnClear').onclick = () => { insp.on = false; insp.drag = false; updateInspect(); };
@@ -727,6 +1052,17 @@ $('pauseStopped').onchange = e => { cfg.pauseStopped = e.target.checked; saveCfg
 window.addEventListener('resize', () => drawProfile(0));
 
 if (cfg.url) { $('yturl').value = cfg.url; videoId = parseVideoId(cfg.url); $('s0val').textContent = fmtTime(s0()); }
+loadLoop();
+try {
+  const raw = localStorage.getItem(PKEY);
+  if (raw) {
+    const r = JSON.parse(raw);
+    if (r && Array.isArray(r.samples) && r.samples.length >= 20 && !r.synced && !r.handled) {
+      const crashed = !r.ended; if (crashed) { r.ended = true; r.endMs = r.samples[r.samples.length - 1][0]; if (!r.name) r.name = 'Ridesync ride'; }
+      lastSess = r; showSession(r, crashed);
+    } else clearSess();
+  }
+} catch (e) { clearSess(); }
 setQzUi('Connect QZ', false);
 if (framed) { $('popout').hidden = false; $('popout').href = location.href; log('Page is inside a frame; Web Bluetooth will be blocked.'); }
 log('Ridesync ready.' + (navigator.bluetooth ? '' : ' Web Bluetooth is not available in this browser.'));
