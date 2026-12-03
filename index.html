@@ -1198,7 +1198,8 @@ $('catalogSignIn').onclick = async () => {
 $('catalogSignUp').onclick = async () => {
   try {
     if (!catalogClient) throw new Error('Configure Supabase URL and publishable key in window.RIDESYNC_CONFIG first.');
-    const { data, error } = await catalogClient.auth.signUp({ email: $('catalogEmail').value.trim(), password: $('catalogPassword').value });
+    const { data, error } = await catalogClient.auth.signUp({
+  email: $('catalogEmail').value.trim(), password: $('catalogPassword').value, options: {emailRedirectTo: window.location.origin + '/youtube-gpx/'}});
     if (error) throw error;
     if (data.session) catalogAuthUi(data.session);
     catalogSay(data.session ? 'Account created and signed in.' : 'Account created. Check your email to confirm it, then sign in.');
