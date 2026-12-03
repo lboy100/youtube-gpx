@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#20262B">
+<title>Ridesync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --tarmac:#20262B; --panel:#2A3239; --rule:#3B454D; --text:#EEF0F1; --muted:#9BA6AE;
+  --sign:#FFC629; --sign-ink:#1B1B1B; --down:#7CC0EE; --ok:#62C17E; --bad:#EA6A55;
+  --num:"Barlow Condensed","Roboto Condensed","Arial Narrow",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--tarmac);color:var(--text);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(88px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+
+.app{display:grid;max-width:1180px;margin:0 auto}
+.videoWrap{position:relative;aspect-ratio:16/9;background:#000}
+.videoWrap iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
+.empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);white-space:pre-line}
+#profile{display:block;width:100%;height:96px;background:var(--panel);border-bottom:1px solid var(--rule)}
+
+.msg{margin:0;padding:10px 14px;min-height:44px;background:var(--panel);border-bottom:1px solid var(--rule);color:var(--muted);font-size:15px}
+.msg.warn{color:var(--sign)}
+
+.dash{display:grid;grid-template-columns:132px 1fr;gap:12px;padding:12px 14px;align-items:stretch}
+.sign{aspect-ratio:1/1;background:var(--sign);color:var(--sign-ink);border-radius:16px;padding:6px;display:grid}
+.sign .in{border:3px solid currentColor;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:.95}
+.sign .num{font:700 46px var(--num);font-variant-numeric:tabular-nums}
+.sign .num.long{font-size:37px}
+.sign .lbl{font:600 16px var(--num)}
+.sign.down{background:var(--down)}
+.sign.flat{background:var(--panel);color:var(--muted)}
+
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;align-content:center}
+.m .v{font:600 42px/1 var(--num);font-variant-numeric:tabular-nums}
+.m .l{font-size:13px;color:var(--muted)}
+.second{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.second .m{padding:10px 14px;border-left:1px solid var(--rule)}
+.second .m:first-child{border-left:0}
+.second .v{font-size:26px}
+
+details{border-bottom:1px solid var(--rule)}
+summary{list-style:none;cursor:pointer;padding:14px;font:600 20px var(--num);min-height:48px;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--muted);font-size:24px}
+details[open] summary::after{content:"−"}
+.body{padding:0 14px 16px;display:grid;gap:14px}
+.field{display:grid;gap:6px}
+.field>label,.field>.lab{font-size:14px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=number],select{width:100%;min-height:46px;padding:8px 12px;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+input[type=file]{width:100%;padding:8px 0}
+input[type=range]{width:100%;min-height:36px;accent-color:var(--sign)}
+.btn{min-height:46px;padding:8px 16px;border-radius:10px;border:1px solid var(--rule);background:var(--panel);cursor:pointer}
+.btn:active{background:var(--rule)}
+.btn.primary{background:var(--sign);color:var(--sign-ink);border-color:var(--sign);font-weight:700}
+.btn.small{min-height:40px;padding:6px 12px}
+.val{font:600 26px var(--num);font-variant-numeric:tabular-nums;min-width:84px}
+.hint{font-size:14px;color:var(--muted);margin:0}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--sign)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+
+.bar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--tarmac);border-top:1px solid var(--rule)}
+.bar .btn{min-height:56px;font-size:18px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:8px}
+.dot.on{background:var(--ok)}
+
+@media (min-width:760px) and (orientation:landscape){
+  .app{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start}
+  .left{position:sticky;top:0}
+  .right{border-left:1px solid var(--rule)}
+  .dash{grid-template-columns:120px 1fr}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="left">
+    <div class="videoWrap">
+      <div id="player"></div>
+      <div class="empty" id="videoEmpty">Paste a YouTube link under Ride setup to load the video.</div>
+    </div>
+    <canvas id="profile" aria-label="Elevation profile of the route"></canvas>
+  </section>
+
+  <section class="right">
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <a class="btn primary" id="popout" hidden target="_blank" rel="noopener" style="display:block;margin:12px 14px;text-align:center;text-decoration:none;line-height:30px">Open in its own tab</a>
+
+    <div class="dash">
+      <div class="sign flat" id="sign"><div class="in"><span class="num" id="gradeNum">0.0</span><span class="lbl">% grade</span></div></div>
+      <div class="metrics">
+        <div class="m"><div class="v" id="mSpeed">–</div><div class="l">Speed (km/h)</div></div>
+        <div class="m"><div class="v" id="mPower">–</div><div class="l">Power (W)</div></div>
+        <div class="m"><div class="v" id="mCad">–</div><div class="l">Cadence (rpm)</div></div>
+        <div class="m"><div class="v" id="mHr">–</div><div class="l">Heart rate (bpm)</div></div>
+      </div>
+    </div>
+    <div class="second">
+      <div class="m"><div class="v" id="sDist">0.0</div><div class="l" id="sDistL">Route (km)</div></div>
+      <div class="m"><div class="v" id="sRider">–</div><div class="l">Rider (km/h)</div></div>
+      <div class="m"><div class="v" id="sRate">1.00×</div><div class="l">Video speed</div></div>
+      <div class="m"><div class="v" id="sGap">0</div><div class="l">Gap (m)</div></div>
+    </div>
+
+    <details id="setup" open>
+      <summary>Ride setup</summary>
+      <div class="body">
+        <div class="field">
+          <label for="yturl">YouTube link</label>
+          <div class="row">
+            <input type="text" id="yturl" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" style="flex:1;min-width:0">
+            <button class="btn" id="btnLoad">Load video</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="gpxfile">GPX file from the same ride</label>
+          <input type="file" id="gpxfile" accept=".gpx,.xml,application/gpx+xml,application/xml,text/xml,application/octet-stream">
+          <p class="hint" id="gpxInfo">No route loaded.</p>
+        </div>
+        <div class="field">
+          <label for="mode">Video speed</label>
+          <select id="mode">
+            <option value="follow">Follow my pace</option>
+            <option value="normal">Normal speed</option>
+          </select>
+          <p class="hint" id="modeHint"></p>
+        </div>
+        <div class="field">
+          <span class="lab">Route starts at video time</span>
+          <div class="row">
+            <span class="val" id="s0val">0:00.0</span>
+            <button class="btn small" data-s0="-10">−10 s</button>
+            <button class="btn small" data-s0="-1">−1 s</button>
+            <button class="btn small" data-s0="1">+1 s</button>
+            <button class="btn small" data-s0="10">+10 s</button>
+          </div>
+          <button class="btn small" id="btnMove" style="justify-self:start">Rider starts moving here</button>
+          <p class="hint">If the rider is already moving when the GPX begins, leave this at 0:00. If the video has an intro, scrub to the moment the rider sets off and press the button.</p>
+        </div>
+        <div class="field">
+          <button class="btn" id="btnDemo" style="justify-self:start">Try a demo ride</button>
+          <p class="hint">Simulated speed, power and heart rate, so you can see how it behaves without QZ. It uses your video and route if you’ve loaded them. If not, a built-in route and a simulated clock stand in. Nothing is sent to QZ.</p>
+        </div>
+        <div class="row">
+          <button class="btn small" id="btnQzAll">Can’t see QZ? Show all devices</button>
+          <button class="btn small" id="btnQzOff" hidden>Disconnect QZ</button>
+        </div>
+      </div>
+    </details>
+
+    <details id="tuning">
+      <summary>Grade and sync tuning</summary>
+      <div class="body">
+        <div class="grid2">
+          <div class="field"><label for="maxUp">Max climb (%)</label><input type="number" id="maxUp" step="1" min="0" max="40"></div>
+          <div class="field"><label for="maxDown">Max descent (%)</label><input type="number" id="maxDown" step="1" min="-40" max="0"></div>
+        </div>
+        <div class="field"><label for="strength">Grade strength (%)</label><input type="number" id="strength" step="5" min="0" max="200">
+          <p class="hint">Scales every grade before it goes to QZ. QZ’s own resistance offset and gain still apply on top.</p></div>
+        <div class="field"><label for="smooth">Grade smoothing</label>
+          <select id="smooth"><option value="20">Responsive (20 m)</option><option value="40">Balanced (40 m)</option><option value="80">Smooth (80 m)</option></select></div>
+        <label class="check"><input type="checkbox" id="pauseStopped"> Pause the video when I stop pedaling</label>
+        <div class="field"><label for="testSpeed">Test speed without QZ (km/h)</label><input type="range" id="testSpeed" min="0" max="60" step="1" value="0">
+          <p class="hint">Only used while QZ isn’t connected. Lets you check the video speed-up and slow-down at your desk.</p></div>
+      </div>
+    </details>
+
+    <details id="logbox">
+      <summary>Log</summary>
+      <div class="body">
+        <pre id="log" aria-live="off"></pre>
+        <button class="btn small" id="btnCopy" style="justify-self:start">Copy log</button>
+      </div>
+    </details>
+  </section>
+</main>
+
+<footer class="bar">
+  <button class="btn primary" id="btnQz"><span class="dot" id="qzDot"></span><span id="qzTxt">Connect QZ</span></button>
+  <button class="btn primary" id="btnRide">Start ride</button>
+</footer>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const fmtTime = s => { const sg = s < 0 ? '−' : ''; s = Math.abs(s); const m = Math.floor(s / 60); return sg + m + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
+
+/* ---------- settings ---------- */
+const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {} };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('ridesync') || '{}')); } catch (e) {}
+const saveCfg = () => { try { localStorage.setItem('ridesync', JSON.stringify(cfg)); } catch (e) {} };
+
+/* ---------- log + messages ---------- */
+const logEl = $('log'), logLines = [];
+function log(m) {
+  logLines.push(new Date().toLocaleTimeString([], { hour12: false }) + '  ' + m);
+  if (logLines.length > 250) logLines.shift();
+  logEl.textContent = logLines.join('\n'); logEl.scrollTop = logEl.scrollHeight;
+}
+let msgUntil = 0, msgWarn = false;
+function say(text, ms = 6000, warn = false) { $('msg').textContent = text; msgUntil = performance.now() + ms; msgWarn = warn; $('msg').classList.toggle('warn', warn); }
+
+/* ---------- route (GPX) ---------- */
+const STEP = 5;
+let R = null;
+const hav = (a, b) => { const r = 6371008.8, k = Math.PI / 180, dLa = (b.lat - a.lat) * k, dLo = (b.lon - a.lon) * k;
+  const s = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin(dLo / 2) ** 2; return 2 * r * Math.asin(Math.sqrt(s)); };
+const bs = (arr, x) => { let lo = 0, hi = arr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < x) lo = m + 1; else hi = m; } return lo; };
+
+function parseGpx(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('That file isn’t valid GPX.');
+  let nodes = [...doc.getElementsByTagNameNS('*', 'trkpt')];
+  if (!nodes.length) nodes = [...doc.getElementsByTagNameNS('*', 'rtept')];
+  const pts = [];
+  for (const n of nodes) {
+    const lat = parseFloat(n.getAttribute('lat')), lon = parseFloat(n.getAttribute('lon'));
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    const e = n.getElementsByTagNameNS('*', 'ele')[0], t = n.getElementsByTagNameNS('*', 'time')[0];
+    pts.push({ lat, lon, ele: e ? parseFloat(e.textContent) : NaN, t: t ? Date.parse(t.textContent) : NaN });
+  }
+  if (pts.length < 2) throw new Error('No track points found in that file.');
+  const n = pts.length, D = new Float64Array(n), E = new Float64Array(n), T = new Float64Array(n);
+  let timed = 0, t0 = NaN, lastE = NaN;
+  for (const p of pts) if (isFinite(p.t)) { timed++; if (isNaN(t0)) t0 = p.t; }
+  const hasTime = timed >= n * 0.9;
+  const hasEle = pts.filter(p => isFinite(p.ele)).length >= n * 0.5;
+  for (let i = 0; i < n; i++) {
+    D[i] = i ? D[i - 1] + hav(pts[i - 1], pts[i]) : 0;
+    if (isFinite(pts[i].ele)) lastE = pts[i].ele;
+    E[i] = isFinite(lastE) ? lastE : 0;
+    const tt = hasTime && isFinite(pts[i].t) ? (pts[i].t - t0) / 1000 : (i ? T[i - 1] : 0);
+    T[i] = i ? Math.max(tt, T[i - 1]) : 0;
+  }
+  if (hasEle) { const first = pts.find(p => isFinite(p.ele)).ele; for (let i = 0; i < n && !isFinite(pts[i].ele); i++) E[i] = first; }
+  const r = { D, E, T, total: D[n - 1], hasTime, hasEle, synth: false };
+  let i = 0; while (i < n - 1 && D[i] < 8) i++; r.tMove = T[i];
+  return r;
+}
+function buildGrid() {
+  const N = Math.max(2, Math.floor(R.total / STEP) + 1), raw = new Float64Array(N);
+  let j = 0;
+  for (let k = 0; k < N; k++) {
+    const d = k * STEP;
+    while (j < R.D.length - 2 && R.D[j + 1] < d) j++;
+    const d0 = R.D[j], d1 = R.D[j + 1], f = d1 > d0 ? clamp((d - d0) / (d1 - d0), 0, 1) : 0;
+    raw[k] = R.E[j] + (R.E[j + 1] - R.E[j]) * f;
+  }
+  R.raw = raw; smoothGrid();
+}
+function smoothGrid() {
+  const N = R.raw.length, hE = Math.max(1, Math.round(cfg.smooth / 2 / STEP)), hG = Math.max(1, Math.round(cfg.smooth / STEP));
+  const pre = new Float64Array(N + 1); for (let i = 0; i < N; i++) pre[i + 1] = pre[i] + R.raw[i];
+  const Es = new Float64Array(N), G = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const a = Math.max(0, i - hE), b = Math.min(N - 1, i + hE); Es[i] = (pre[b + 1] - pre[a]) / (b - a + 1); }
+  for (let i = 0; i < N; i++) { const a = Math.max(0, i - hG), b = Math.min(N - 1, i + hG); G[i] = b > a ? (Es[b] - Es[a]) / ((b - a) * STEP) * 100 : 0; }
+  let mn = Infinity, mx = -Infinity, up = 0;
+  for (let i = 0; i < N; i++) { mn = Math.min(mn, Es[i]); mx = Math.max(mx, Es[i]); if (i && Es[i] > Es[i - 1]) up += Es[i] - Es[i - 1]; }
+  R.Es = Es; R.G = G; R.minE = mn; R.maxE = mx; R.ascent = R.hasEle ? up : 0;
+}
+function gradeAt(d) {
+  if (!R || !R.hasEle) return 0;
+  const k = clamp(d / STEP, 0, R.G.length - 1), i = Math.floor(k), f = k - i;
+  return R.G[i] + ((R.G[Math.min(i + 1, R.G.length - 1)] - R.G[i]) * f);
+}
+function distAtTime(t) {
+  const T = R.T, D = R.D;
+  if (t <= T[0]) return D[0]; if (t >= T[T.length - 1]) return R.total;
+  const i = bs(T, t), t0 = T[i - 1], t1 = T[i], f = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+  return D[i - 1] + (D[i] - D[i - 1]) * f;
+}
+function timeAtDist(d) {
+  const D = R.D, T = R.T;
+  if (d <= 0) return T[0]; if (d >= R.total) return T[T.length - 1];
+  const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0;
+  return T[i - 1] + (T[i] - T[i - 1]) * f;
+}
+function riderKmh(tg) {
+  const end = R.T[R.T.length - 1], a = Math.max(0, tg - 6), b = Math.min(end, tg + 6);
+  if (b - a < 2) return 0;
+  return (distAtTime(b) - distAtTime(a)) / (b - a) * 3.6;
+}
+function synthTimes(dur) { for (let i = 0; i < R.D.length; i++) R.T[i] = R.D[i] / R.total * dur; R.tMove = timeAtDist(8); R.synth = true; }
+
+/* ---------- YouTube ---------- */
+let player = null, ytReady = false, videoId = null, ytState = -1, prevYt = -1;
+const s0 = () => (videoId && cfg.starts[videoId]) || 0;
+function parseVideoId(u) {
+  u = (u || '').trim(); if (/^[\w-]{11}$/.test(u)) return u;
+  try { const x = new URL(u), h = x.hostname.replace(/^www\.|^m\./, '');
+    if (h === 'youtu.be') return x.pathname.slice(1, 12);
+    if (h.endsWith('youtube.com')) { if (x.searchParams.get('v')) return x.searchParams.get('v');
+      const m = x.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/); if (m) return m[2]; } } catch (e) {}
+  return null;
+}
+const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; tag.onerror = () => say('Couldn’t reach YouTube. Check your connection.', 10000, true); document.head.appendChild(tag);
+window.onYouTubeIframeAPIReady = () => { ytReady = true; if (videoId) makePlayer(); };
+function makePlayer() {
+  $('videoEmpty').hidden = true;
+  if (player) { player.cueVideoById(videoId); return; }
+  player = new YT.Player('player', { videoId, playerVars: { playsinline: 1, rel: 0, modestbranding: 1, fs: 0, iv_load_policy: 3 },
+    events: {
+      onReady: () => log('Video player ready.'),
+      onStateChange: e => { prevYt = ytState; ytState = e.data; onYtState(); },
+      onError: e => say(({ 2: 'That YouTube link doesn’t look right.', 5: 'The video player hit an error.', 100: 'That video is private or was removed.', 101: 'The uploader blocked embedding for this video.', 150: 'The uploader blocked embedding for this video.' })[e.data] || ('Video error ' + e.data), 12000, true)
+    } });
+}
+function loadVideo() {
+  const id = parseVideoId($('yturl').value);
+  if (!id) return say('Paste a full YouTube link, for example https://www.youtube.com/watch?v=…', 8000, true);
+  videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); $('s0val').textContent = fmtTime(s0());
+  log('Video: ' + id);
+  if (ytReady) makePlayer(); else say('Loading the YouTube player…', 4000);
+}
+let weResumed = false, snapped = false, curRateLog = 1;
+function onYtState() {
+  if (ride.running && cfg.mode === 'follow' && ytState === 1 && prevYt === 2 && !weResumed && !pausedByUs) { rebase('You resumed the video'); }
+  if (ytState === 1) weResumed = false;
+}
+
+/* ---------- video adapter: the YouTube player, or a simulated clock for demos without a video ---------- */
+const vclock = { t: 0, rate: 1, playing: false };
+let virtual = false;
+const realReady = () => !!(player && videoId && typeof player.getCurrentTime === 'function');
+const V = {
+  time: () => virtual ? vclock.t : (realReady() ? (player.getCurrentTime() || 0) : 0),
+  rate: () => virtual ? vclock.rate : (realReady() ? (player.getPlaybackRate() || 1) : 1),
+  setRate: r => { if (virtual) vclock.rate = r; else if (realReady()) player.setPlaybackRate(r); },
+  playing: () => virtual ? vclock.playing : ytState === 1,
+  play: () => { if (virtual) vclock.playing = true; else if (realReady()) player.playVideo(); },
+  pause: () => { if (virtual) vclock.playing = false; else if (realReady()) player.pauseVideo(); },
+  seek: t => { if (virtual) vclock.t = t; else if (realReady()) player.seekTo(t, true); },
+  duration: () => virtual ? (R ? R.T[R.T.length - 1] : 0) : (realReady() ? (player.getDuration() || 0) : 0),
+  rates: () => realReady() ? player.getAvailablePlaybackRates() : [1]
+};
+const emptyText = $('videoEmpty').textContent;
+function setVirtualUi(on) {
+  const ve = $('videoEmpty');
+  if (on) { ve.hidden = false; ve.textContent = 'Demo without a video'; }
+  else { ve.textContent = emptyText; ve.hidden = !!videoId; }
+}
+function demoRoute() {
+  const total = 3000, step = 10, n = total / step + 1;
+  const D = new Float64Array(n), E = new Float64Array(n), T = new Float64Array(n);
+  const ele = d => 40 + 6 * Math.sin(d / 400) + 3 * Math.sin(d / 120) + 28 * Math.exp(-(((d - 1400) / 320) ** 2)) - 14 * Math.exp(-(((d - 2350) / 250) ** 2));
+  let t = 0;
+  for (let i = 0; i < n; i++) {
+    D[i] = i * step; E[i] = ele(D[i]);
+    if (i) { const g = (E[i] - E[i - 1]) / step * 100; t += step / (clamp(26 - 1.3 * g, 10, 45) / 3.6); }
+    T[i] = t;
+  }
+  const r = { D, E, T, total: D[n - 1], hasTime: true, hasEle: true, synth: false, isDemo: true };
+  let i = 0; while (i < n - 1 && D[i] < 8) i++; r.tMove = T[i];
+  return r;
+}
+
+/* ---------- QZ over FTMS ---------- */
+const FTMS = 0x1826, BIKE = 0x2AD2, CTRL = 0x2AD9;
+const qz = { dev: null, bike: null, ctrl: null, connected: false, speed: 0, power: null, cad: null, hr: null, lastRx: 0, queue: Promise.resolve(), rx: 0, retry: 0 };
+function parseBike(dv) {
+  const flags = dv.getUint16(0, true), has = b => (flags >> b) & 1;
+  const len = w => { let n = 2; if (!has(0)) n += 2; if (has(1)) n += 2; if (has(2)) n += 2; if (has(3)) n += 2; if (has(4)) n += 3; if (has(5)) n += w; if (has(6)) n += 2; if (has(7)) n += 2; if (has(8)) n += 5; if (has(9)) n += 1; if (has(10)) n += 1; if (has(11)) n += 2; if (has(12)) n += 2; return n; };
+  const resW = (len(2) !== dv.byteLength && len(1) === dv.byteLength) ? 1 : 2;
+  let o = 2; const out = {};
+  if (!has(0)) { out.speed = dv.getUint16(o, true) / 100; o += 2; }
+  if (has(1)) o += 2;
+  if (has(2)) { out.cad = dv.getUint16(o, true) / 2; o += 2; }
+  if (has(3)) o += 2;
+  if (has(4)) o += 3;
+  if (has(5)) o += resW;
+  if (has(6)) { out.power = dv.getInt16(o, true); o += 2; }
+  if (has(7)) o += 2;
+  if (has(8)) o += 5;
+  if (has(9)) { out.hr = dv.getUint8(o); o += 1; }
+  return out;
+}
+const hex = dv => [...new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)].map(b => b.toString(16).padStart(2, '0')).join(' ');
+function onBike(e) {
+  const dv = e.target.value; qz.rx++;
+  if (qz.rx <= 3) log('Bike data packet: ' + hex(dv));
+  try {
+    const p = parseBike(dv);
+    if (p.speed !== undefined) { qz.speed = p.speed; qz.lastRx = performance.now(); }
+    if (p.power !== undefined) qz.power = p.power;
+    if (p.cad !== undefined) qz.cad = p.cad;
+    if (p.hr !== undefined && p.hr > 0) qz.hr = p.hr;
+  } catch (err) { if (qz.rx < 10) log('Couldn’t read a data packet: ' + err.message); }
+}
+function onCtrl(e) {
+  const dv = e.target.value, v = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  if (v[0] === 0x80) log('QZ answered command 0x' + v[1].toString(16) + ': ' + (({ 1: 'ok', 2: 'not supported', 3: 'invalid parameter', 4: 'failed', 5: 'not permitted' })[v[2]] || v[2]));
+}
+function ctrlWrite(bytes) {
+  qz.queue = qz.queue.then(async () => {
+    if (!qz.ctrl || !qz.connected) return;
+    const buf = new Uint8Array(bytes);
+    try { if (qz.ctrl.writeValueWithResponse) await qz.ctrl.writeValueWithResponse(buf); else await qz.ctrl.writeValue(buf); }
+    catch (err) { log('Command failed: ' + err.message); }
+  });
+  return qz.queue;
+}
+function sendGrade(pct) {
+  const dv = new DataView(new ArrayBuffer(7));
+  dv.setUint8(0, 0x11); dv.setInt16(1, 0, true); dv.setInt16(3, Math.round(pct * 100), true); dv.setUint8(5, 40); dv.setUint8(6, 51);
+  return ctrlWrite(new Uint8Array(dv.buffer));
+}
+async function attach(dev) {
+  const server = await dev.gatt.connect();
+  const svc = await server.getPrimaryService(FTMS);
+  qz.bike = await svc.getCharacteristic(BIKE);
+  qz.ctrl = await svc.getCharacteristic(CTRL);
+  await qz.ctrl.startNotifications(); qz.ctrl.addEventListener('characteristicvaluechanged', onCtrl);
+  await qz.bike.startNotifications(); qz.bike.addEventListener('characteristicvaluechanged', onBike);
+  qz.connected = true; qz.retry = 0; qz.lastRx = performance.now();
+  await ctrlWrite([0x00]);
+  if (ride.running) { ride.gSent = null; await ctrlWrite([0x07]); }
+}
+async function connectQz(all) {
+  if (!navigator.bluetooth) return say('This browser can’t use Bluetooth. Open Ridesync in Chrome on Android.', 12000, true);
+  try {
+    const dev = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [FTMS] } : { filters: [{ services: [FTMS] }], optionalServices: [FTMS] });
+    qz.dev = dev; dev.addEventListener('gattserverdisconnected', onDisc);
+    log('Connecting to ' + (dev.name || 'device') + '…'); setQzUi('Connecting…', false);
+    await attach(dev); log('Connected to ' + (dev.name || 'device') + '.'); say('QZ connected.', 3000); setQzUi('QZ connected', true);
+  } catch (err) {
+    qz.connected = false; setQzUi('Connect QZ', false);
+    if (err.name === 'NotFoundError' && /service|characteristic/i.test(err.message)) say('That device doesn’t offer the Bluetooth fitness-machine service. In QZ, turn on the virtual bike and try again.', 12000, true);
+    else if (err.name === 'NotFoundError') say('No device chosen. If QZ didn’t appear, use “Show all devices” under Ride setup.', 10000, true);
+    else if (/permissions policy|not allowed|disallowed/i.test(err.message)) say('Chrome blocked Bluetooth for this page. Open Ridesync’s own address in a Chrome tab (not inside a preview or another app), then try again.', 15000, true);
+    else say('Couldn’t connect: ' + err.message, 10000, true);
+    log('Connect error: ' + err.name + ' ' + err.message);
+  }
+}
+function onDisc() {
+  qz.connected = false; setQzUi('Reconnecting…', false); log('QZ disconnected.');
+  const go = async () => {
+    if (qz.connected || !qz.dev) return;
+    if (qz.retry >= 4) { setQzUi('Connect QZ', false); say('Lost the connection to QZ. Press Connect QZ to pair again.', 12000, true); return; }
+    const wait = 1500 * Math.pow(2, qz.retry++);
+    setTimeout(async () => { try { await attach(qz.dev); log('Reconnected.'); setQzUi('QZ connected', true); } catch (e) { log('Retry failed: ' + e.message); go(); } }, wait);
+  };
+  go();
+}
+function disconnectQz() { const d = qz.dev; qz.dev = null; if (d && d.gatt.connected) d.gatt.disconnect(); qz.connected = false; setQzUi('Connect QZ', false); log('Disconnected from QZ.'); }
+function setQzUi(text, on) { $('qzTxt').textContent = text; $('qzDot').classList.toggle('on', on); $('btnQz').disabled = on; $('btnQzOff').hidden = !qz.dev; }
+
+/* ---------- ride logic ---------- */
+const ride = { running: false, demo: false, dUser: 0, vSm: 0, gSm: 0, gSent: null, gSentAt: 0 };
+const sim = { t: 0, speed: 0, power: null, cad: null, hr: null };
+let last = performance.now(), lastTv = null, lowSince = null, pausedByUs = false, selfSeekUntil = 0, lastSeekAt = 0, rateSm = 1, checkAt = 0, lastReq = 1, wake = null;
+const off = () => virtual ? 0 : s0();
+
+function rebase(why) {
+  if (!R || !(virtual || realReady())) return;
+  ride.dUser = distAtTime(V.time() - off()); lastTv = null; log(why + '; re-aligned you with the rider.');
+}
+function applyRate(r) {
+  r = Math.round(r * 20) / 20;
+  if (snapped && !virtual) { const av = V.rates(); r = av.reduce((p, c) => Math.abs(c - r) < Math.abs(p - r) ? c : p, av[0]); }
+  V.setRate(r); lastReq = r; if (!virtual) checkAt = performance.now() + 800;
+}
+async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ride.running) keepAwake(); });
+
+function simulate(dt) {
+  sim.t += dt;
+  const g = ride.gSm, ramp = Math.min(1, sim.t / 8);
+  sim.speed = clamp((27 - 1.8 * g + 3 * Math.sin(sim.t / 25)) * ramp, 0, 48);
+  sim.power = Math.round(clamp((150 + 30 * g + 18 * Math.sin(sim.t / 9)) * ramp, 0, 700));
+  sim.cad = Math.round(clamp((88 + 6 * Math.sin(sim.t / 13) - 0.7 * g) * ramp, 0, 130));
+  sim.hr = Math.round(clamp(105 + Math.min(55, sim.t / 10) + 2 * Math.max(g, 0), 60, 190));
+}
+
+function startRide(demo) {
+  if (demo) {
+    if (!R) { R = demoRoute(); buildGrid(); $('gpxInfo').textContent = 'Demo route: ' + (R.total / 1000).toFixed(1) + ' km, built in. Choose a GPX file to replace it.'; }
+    virtual = !realReady(); setVirtualUi(virtual);
+    if (virtual) { vclock.t = 0; vclock.rate = 1; vclock.playing = false; }
+  } else {
+    if (!realReady()) return say('Load a YouTube video first (Ride setup).', 6000, true);
+    if (!R || R.isDemo) return say('Choose the GPX file first (Ride setup).', 6000, true);
+    virtual = false;
+  }
+  ride.demo = !!demo;
+  if (!R.hasTime && !R.synth) {
+    const dur = virtual ? R.total / (25 / 3.6) : V.duration();
+    if (dur > 0) { synthTimes(dur); log('GPX has no timestamps; spreading the route evenly over the video.'); }
+  }
+  ride.running = true; ride.dUser = distAtTime(V.time() - off()); ride.vSm = 0; rateSm = 1; lastTv = null; pausedByUs = false; lowSince = null; sim.t = 0;
+  ride.gSm = clamp(gradeAt(ride.dUser) * cfg.strength / 100, cfg.maxDown, cfg.maxUp); ride.gSent = null;
+  V.setRate(1); weResumed = true; V.play();
+  if (!demo && qz.connected) ctrlWrite([0x07]);
+  $('btnRide').textContent = 'Stop ride'; $('btnDemo').disabled = true; $('setup').open = false; keepAwake();
+  log((demo ? 'Demo ride' : 'Ride') + ' started at route ' + (ride.dUser / 1000).toFixed(2) + ' km, video speed: ' + (cfg.mode === 'follow' ? 'follow my pace' : 'normal') + '.');
+}
+function stopRide(text) {
+  const wasDemo = ride.demo;
+  ride.running = false; ride.demo = false; $('btnRide').textContent = 'Start ride'; $('btnDemo').disabled = false;
+  try { if (V.playing()) V.pause(); V.setRate(1); } catch (e) {}
+  if (!wasDemo && qz.connected) sendGrade(0);
+  if (wake) { wake.release(); wake = null; }
+  if (wasDemo) { if (virtual) setVirtualUi(false); virtual = false; if (R && R.isDemo) { R = null; $('gpxInfo').textContent = 'No route loaded.'; } }
+  if (text) say(text, 10000); log('Ride stopped.');
+}
+
+function tick() {
+  const now = performance.now(), dt = Math.min(2, (now - last) / 1000); last = now;
+  if (virtual && vclock.playing) vclock.t = Math.min(vclock.t + vclock.rate * dt, V.duration() || 1e9);
+  if (ride.demo && ride.running) simulate(dt);
+  const vRaw = ride.demo ? sim.speed : (qz.connected ? (now - qz.lastRx > 5000 ? 0 : qz.speed) : +$('testSpeed').value);
+  ride.vSm += 0.35 * (vRaw - ride.vSm);
+  let tv = 0, rate = 1, playing = false;
+  try { tv = V.time(); rate = V.rate(); playing = V.playing(); } catch (e) {}
+  const tg = tv - off(), follow = cfg.mode === 'follow';
+  let dVid = 0, vRider = 0, errM = 0;
+  if (R) { dVid = distAtTime(tg); vRider = riderKmh(tg); }
+
+  if (ride.running && R) {
+    if (follow && !virtual && playing && lastTv != null && now > selfSeekUntil && Math.abs(tv - (lastTv + rate * dt)) > 2.5) { rebase('You moved the video'); dVid = distAtTime(tg); }
+    lastTv = playing ? tv : null;
+    ride.dUser += ride.vSm / 3.6 * dt;
+    const vr = Math.max(vRider, 4) / 3.6;
+    errM = ride.dUser - dVid;
+    const errT = errM / vr;
+
+    if (cfg.pauseStopped) {
+      if (ride.vSm < 1) { if (lowSince == null) lowSince = now; if (now - lowSince > 3000 && playing && !pausedByUs) { V.pause(); pausedByUs = true; } }
+      else { lowSince = null; if (ride.vSm > 2.5 && pausedByUs) { pausedByUs = false; weResumed = true; V.play(); } }
+    }
+    if (playing && !pausedByUs) {
+      if (follow) {
+        const base = ride.vSm / Math.max(vRider, 4), corr = clamp(errM / (vr * 20), -0.3, 0.3);
+        rateSm += 0.2 * (clamp(base * (1 + corr), 0.25, 2) - rateSm);
+        if (Math.abs(rateSm - rate) > (snapped && !virtual ? 0.15 : 0.045)) applyRate(rateSm);
+        if (checkAt && now > checkAt) { checkAt = 0; const a = V.rate(); if (!snapped && Math.abs(a - lastReq) > 0.03) { snapped = true; log('YouTube only accepts fixed speeds (' + V.rates().join(', ') + '). Using those and jumping ahead or back when the gap grows.'); } }
+        if (now - lastSeekAt > 12000 && (((snapped && !virtual) && Math.abs(errT) > 8) || Math.abs(errT) > 25)) {
+          const target = clamp(timeAtDist(ride.dUser) + off(), 0, (V.duration() || 1e9) - 1);
+          V.seek(target); lastSeekAt = now; selfSeekUntil = now + 3000; lastTv = null;
+          log('Caught up: jumped video to ' + fmtTime(target) + ' (you were ' + (errT > 0 ? 'ahead' : 'behind') + ' by ' + Math.abs(errT).toFixed(0) + ' s).');
+        }
+      } else if (Math.abs(rate - 1) > 0.01) { V.setRate(1); rateSm = 1; }
+    }
+    const gT = clamp(gradeAt(dVid) * cfg.strength / 100, cfg.maxDown, cfg.maxUp);
+    ride.gSm += 0.5 * (gT - ride.gSm);
+    if (qz.connected && !ride.demo) {
+      const q = Math.round(ride.gSm * 10) / 10;
+      if (ride.gSent == null || Math.abs(q - ride.gSent) >= 0.2 || now - ride.gSentAt > 10000) { sendGrade(q); if (ride.gSent == null || Math.abs(q - ride.gSent) >= 0.2) log('Grade to QZ: ' + q.toFixed(1) + '%'); ride.gSent = q; ride.gSentAt = now; }
+    }
+    if (dVid >= R.total - 3) stopRide('Route finished. Nice ride.');
+  }
+  render(dVid, vRider, errM, rate, tv);
+}
+
+/* ---------- display ---------- */
+function render(dVid, vRider, errM, rate, tv) {
+  const follow = cfg.mode === 'follow', showUser = ride.running && follow;
+  const speedShown = ride.demo ? sim.speed : (qz.connected ? qz.speed : +$('testSpeed').value);
+  const src = ride.demo ? sim : (qz.connected ? qz : null);
+  $('mSpeed').textContent = (ride.demo || qz.connected || speedShown > 0) ? speedShown.toFixed(1) : '–';
+  $('mPower').textContent = src && src.power != null ? Math.round(src.power) : '–';
+  $('mCad').textContent = src && src.cad != null ? Math.round(src.cad) : '–';
+  $('mHr').textContent = src && src.hr != null ? src.hr : '–';
+  $('sDist').textContent = ((showUser ? ride.dUser : dVid) / 1000).toFixed(1);
+  $('sDistL').textContent = showUser ? 'You (km)' : 'Route (km)';
+  $('sRider').textContent = R ? vRider.toFixed(1) : '–';
+  $('sRate').textContent = rate.toFixed(2) + '×';
+  $('sGap').textContent = showUser ? (errM >= 0 ? '+' : '−') + Math.abs(Math.round(errM)) : '–';
+  const g = R ? (ride.running ? ride.gSm : clamp(gradeAt(dVid) * cfg.strength / 100, cfg.maxDown, cfg.maxUp)) : 0;
+  const abs = Math.abs(g).toFixed(1), txt = g < -0.05 ? '−' + abs : abs;
+  const gn = $('gradeNum'); gn.textContent = txt; gn.classList.toggle('long', txt.length >= 5);
+  const sg = $('sign'); sg.classList.toggle('down', g <= -0.5); sg.classList.toggle('flat', Math.abs(g) < 0.5);
+  if (virtual) $('videoEmpty').textContent = 'Demo without a video\n' + fmtTime(tv) + ' on the simulated clock';
+  if (performance.now() > msgUntil) { $('msg').textContent = hint(); $('msg').classList.remove('warn'); }
+  drawProfile(dVid);
+}
+const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+function hint() {
+  if (framed) return 'Bluetooth is blocked because Ridesync is open inside another page or preview. Open its address directly in Chrome.';
+  if (ride.demo) return 'Demo ride: speed, power and heart rate are simulated. Nothing is sent to QZ.' + (cfg.mode === 'normal' ? ' The video plays at normal speed.' : '');
+  if (!navigator.bluetooth) return 'This browser can’t use Bluetooth. Open Ridesync in Chrome on Android.';
+  if (!videoId) return 'Step 1: paste a YouTube link under Ride setup, or try the demo ride.';
+  if (!R) return 'Step 2: choose the GPX file that goes with the video.';
+  if (!qz.connected && !ride.running) return 'Step 3: close Zwift or MyWhoosh, then connect QZ and press Start ride.';
+  if (!ride.running) return 'Ready. Press Start ride and start pedaling.';
+  if (pausedByUs) return 'Video paused. It resumes when you start pedaling.';
+  return cfg.mode === 'normal' ? 'Riding. The video plays at normal speed.' : 'Riding.';
+}
+function drawProfile(dVid) {
+  const cv = $('profile'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  if (!R || !R.hasEle) { c.fillStyle = '#9BA6AE'; c.font = '600 16px "Barlow Condensed", sans-serif'; c.fillText(R ? 'This GPX has no elevation data.' : 'Load a GPX file to see the climb profile.', 14, h / 2 + 5); return; }
+  const pl = 10, pr = 10, pt = 14, pb = 12, span = Math.max(20, R.maxE - R.minE);
+  const x = d => pl + d / R.total * (w - pl - pr), y = e => pt + (1 - (e - R.minE) / span) * (h - pt - pb);
+  const N = R.Es.length, stride = Math.max(1, Math.floor(N / (w / 2)));
+  c.beginPath(); c.moveTo(x(0), h - pb);
+  for (let i = 0; i < N; i += stride) c.lineTo(x(i * STEP), y(R.Es[i]));
+  c.lineTo(x(R.total), y(R.Es[N - 1])); c.lineTo(x(R.total), h - pb); c.closePath(); c.fillStyle = 'rgba(155,166,174,.14)'; c.fill();
+  c.lineWidth = 2.5; c.lineCap = 'round';
+  for (let i = stride; i < N; i += stride) {
+    const g = R.G[i]; c.strokeStyle = g >= 1.5 ? '#FFC629' : g <= -1.5 ? '#7CC0EE' : '#9BA6AE';
+    c.beginPath(); c.moveTo(x((i - stride) * STEP), y(R.Es[i - stride])); c.lineTo(x(i * STEP), y(R.Es[i])); c.stroke();
+  }
+  const mark = (d, col, ring) => { const e = R.Es[clamp(Math.round(d / STEP), 0, N - 1)], px = x(clamp(d, 0, R.total)), py = y(e);
+    c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(px, pt - 6); c.lineTo(px, h - pb); c.stroke();
+    c.beginPath(); c.arc(px, py, 6, 0, 7); if (ring) { c.fillStyle = '#20262B'; c.fill(); c.stroke(); } else { c.fillStyle = col; c.fill(); } };
+  mark(dVid, '#EEF0F1', false);
+  if (ride.running) mark(ride.dUser, '#FFC629', true);
+}
+
+/* ---------- wiring ---------- */
+$('btnLoad').onclick = loadVideo;
+$('yturl').addEventListener('keydown', e => { if (e.key === 'Enter') loadVideo(); });
+$('gpxfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    R = parseGpx(await f.text()); buildGrid();
+    const km = (R.total / 1000).toFixed(1);
+    $('gpxInfo').textContent = km + ' km' + (R.hasEle ? ', ' + Math.round(R.ascent) + ' m climbing' : ', no elevation data') + (R.hasTime ? ', with timestamps.' : ', no timestamps (route is spread evenly over the video).');
+    log('Route loaded: ' + f.name + ' (' + km + ' km, timestamps ' + (R.hasTime ? 'yes' : 'no') + ', elevation ' + (R.hasEle ? 'yes' : 'no') + ').');
+    say('Route loaded.', 3000);
+  } catch (err) { R = null; $('gpxInfo').textContent = err.message; say(err.message, 8000, true); }
+});
+document.querySelectorAll('[data-s0]').forEach(b => b.onclick = () => setS0(s0() + (+b.dataset.s0)));
+function setS0(v) { if (!videoId) return say('Load the video first.', 4000, true); cfg.starts[videoId] = v; saveCfg(); $('s0val').textContent = fmtTime(v); if (ride.running) rebase('Route start changed'); }
+$('btnMove').onclick = () => { if (!R || !player) return say('Load the video and GPX first.', 4000, true); setS0(player.getCurrentTime() - R.tMove); };
+$('btnQz').onclick = () => connectQz(false);
+$('btnQzAll').onclick = () => connectQz(true);
+$('btnQzOff').onclick = disconnectQz;
+$('btnRide').onclick = () => ride.running ? stopRide() : startRide(false);
+$('btnDemo').onclick = () => startRide(true);
+const modeHints = { follow: 'The video speeds up and slows down with you, so you stay level with the rider.', normal: 'The video always plays at normal speed. Resistance still follows the rider’s position, but your timing can drift from the rider’s real timing.' };
+$('mode').value = cfg.mode; $('modeHint').textContent = modeHints[cfg.mode] || '';
+$('mode').onchange = () => {
+  cfg.mode = $('mode').value; saveCfg(); $('modeHint').textContent = modeHints[cfg.mode];
+  if (ride.running) { if (cfg.mode === 'normal') { V.setRate(1); rateSm = 1; log('Video speed: normal.'); } else rebase('Video speed: follow my pace'); }
+};
+$('btnCopy').onclick = async () => { try { await navigator.clipboard.writeText(logLines.join('\n')); say('Log copied.', 2500); } catch (e) { say('Couldn’t copy. Select the text and copy it by hand.', 5000, true); } };
+
+const bind = (id, key, num) => { const el = $(id); el.value = cfg[key]; el.addEventListener('change', () => { cfg[key] = num ? (parseFloat(el.value) || 0) : el.value; if (key === 'smooth') { cfg.smooth = +cfg.smooth; if (R) smoothGrid(); } saveCfg(); }); };
+bind('maxUp', 'maxUp', true); bind('maxDown', 'maxDown', true); bind('strength', 'strength', true); bind('smooth', 'smooth', false);
+$('pauseStopped').checked = cfg.pauseStopped;
+$('pauseStopped').onchange = e => { cfg.pauseStopped = e.target.checked; saveCfg(); if (!cfg.pauseStopped && pausedByUs) { pausedByUs = false; weResumed = true; player.playVideo(); } };
+window.addEventListener('resize', () => drawProfile(0));
+
+if (cfg.url) { $('yturl').value = cfg.url; videoId = parseVideoId(cfg.url); $('s0val').textContent = fmtTime(s0()); }
+setQzUi('Connect QZ', false);
+if (framed) { $('popout').hidden = false; $('popout').href = location.href; log('Page is inside a frame; Web Bluetooth will be blocked.'); }
+log('Ridesync ready.' + (navigator.bluetooth ? '' : ' Web Bluetooth is not available in this browser.'));
+setInterval(tick, 500); tick();
+})();
+</script>
+</body>
+</html>
