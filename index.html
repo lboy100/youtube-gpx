@@ -88,7 +88,7 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 .catalogRide .meta{min-width:0}.catalogRide .meta strong{display:block;overflow-wrap:anywhere}.catalogRide .meta small{display:block;color:var(--muted);font-size:12px}
 .catalogRide .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.catalogRide .actions .btn{min-height:38px;padding:5px 9px;font-size:13px}
 .catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}.catalogPlaylist{display:grid;gap:9px}.catalogPlaylistItem{display:grid;grid-template-columns:64px 1fr auto;gap:9px;align-items:center;padding:9px;background:var(--panel);border-radius:9px}.catalogPlaylistItem img{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.catalogPlaylistItem .meta{min-width:0}.catalogPlaylistItem strong{display:block;font-size:13px}.catalogPlaylistItem small{display:block;color:var(--muted);font-size:12px}.catalogPlaylistLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.catalogPlaylistLinks a{font-size:12px;color:var(--down)}
-@media(max-width:520px){.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
+.profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.profileGrid .field{min-width:0}.zoneList{display:grid;gap:6px}.zoneRow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:7px 9px;background:var(--panel);border-radius:8px;font-size:13px}.zoneSwatch{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--sign)}.readiness{padding:12px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;display:grid;gap:6px}.readiness .score{font:700 28px var(--num)}.readiness .meta{font-size:13px;color:var(--muted)}@media(max-width:520px){.profileGrid{grid-template-columns:1fr 1fr}.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
 
 @media (min-width:760px) and (orientation:landscape){
   .app{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start}
@@ -229,6 +229,12 @@ body.rfs #profile{cursor:crosshair}
           <input type="file" id="gpxfile" accept=".gpx,.xml,application/gpx+xml,application/xml,text/xml,application/octet-stream">
           <p class="hint" id="gpxInfo">No route loaded.</p>
         </div>
+        <div class="readiness" id="routeReadiness" hidden>
+          <div class="meta">PERSONAL ROUTE READINESS</div>
+          <div class="score" id="routeScore">—</div>
+          <div id="routeScoreReason" class="meta"></div>
+          <div id="routeScoreStats" class="meta"></div>
+        </div>
         <div class="field">
           <label for="mode">Video speed</label>
           <select id="mode">
@@ -281,6 +287,30 @@ body.rfs #profile{cursor:crosshair}
       </div>
     </details>
 
+    <details id="riderBox">
+      <summary>Rider profile &amp; training zones</summary>
+      <div class="body">
+        <p class="hint">Your personal profile is saved to your Ridesync account. Connect Intervals.icu below to import your cycling thresholds and zones, or configure them manually here.</p>
+        <p class="catalogStatus" id="profileStatus" role="status" aria-live="polite">Sign in to your Catalog to save a profile across devices.</p>
+        <div class="profileGrid">
+          <div class="field"><label for="rpWeight">Rider weight (kg)</label><input type="number" id="rpWeight" min="25" max="250" step="0.1" placeholder="e.g. 75"></div>
+          <div class="field"><label for="rpBikeWeight">Bike weight (kg)</label><input type="number" id="rpBikeWeight" min="3" max="40" step="0.1" placeholder="e.g. 9"></div>
+          <div class="field"><label for="rpHeight">Height (cm)</label><input type="number" id="rpHeight" min="100" max="230" step="1" placeholder="e.g. 175"></div>
+          <div class="field"><label for="rpFtp">FTP (W)</label><input type="number" id="rpFtp" min="30" max="1000" step="1" placeholder="e.g. 220"></div>
+          <div class="field"><label for="rpLthr">Lactate threshold HR (bpm)</label><input type="number" id="rpLthr" min="80" max="230" step="1" placeholder="Optional"></div>
+          <div class="field"><label for="rpMaxHr">Maximum HR (bpm)</label><input type="number" id="rpMaxHr" min="100" max="240" step="1" placeholder="Optional"></div>
+        </div>
+        <div class="field"><label for="rpPowerZones">Power zone upper boundaries (watts, comma-separated)</label><input type="text" id="rpPowerZones" placeholder="e.g. 110, 150, 180, 210, 250, 300"></div>
+        <div class="field"><label for="rpHrZones">Heart-rate zone upper boundaries (bpm, comma-separated)</label><input type="text" id="rpHrZones" placeholder="e.g. 120, 140, 155, 170, 185"></div>
+        <div class="row"><button class="btn primary" id="btnProfileSave">Save rider profile</button><button class="btn" id="btnProfileReset">Reset fields</button></div>
+        <div class="grid2">
+          <div><strong>Power zones</strong><div id="profilePowerZones" class="zoneList"><p class="hint">No power zones configured.</p></div></div>
+          <div><strong>Heart-rate zones</strong><div id="profileHrZones" class="zoneList"><p class="hint">No HR zones configured.</p></div></div>
+        </div>
+        <p class="hint">Intervals.icu zones are imported as your current cycling zones. Manual zones remain available when you are not connected. Profile values are personal estimates and do not change QZ settings. Route difficulty is a planning estimate based on distance, climbing, gradients and your configured fitness—not a prediction of exact ride time or fatigue.</p>
+      </div>
+    </details>
+
     <details id="icuBox">
       <summary>Intervals.icu</summary>
       <div class="body">
@@ -295,6 +325,7 @@ body.rfs #profile{cursor:crosshair}
         <label class="check"><input type="checkbox" id="demoSync"> Enable demo syncing with 3rd-party apps</label>
         <p class="hint">For testing without a bike. Demo rides are then saved and offered for upload just like real rides, named as demos and described as simulated. Turn it off again so test rides don’t end up in your training log.</p>
         <div class="row"><button class="btn small" id="btnIcuTest">Test connection</button><span class="hint" id="icuTestMsg"></span></div>
+        <div class="row"><button class="btn small" id="btnIcuImportProfile">Import cycling profile &amp; zones</button><span class="hint" id="icuImportMsg"></span></div>
       </div>
     </details>
 
@@ -1105,8 +1136,99 @@ function catalogAuthUi(session) {
   $('catalogSignedOut').hidden = !!session;
   $('catalogSignedIn').hidden = !session;
   $('catalogUser').textContent = session?.user?.email || '';
-  if (session) catalogLoad();
+  if (session) { catalogLoad(); loadRiderProfile(); } else { riderProfile={...profileDefaults}; renderRiderProfile(); loadRiderProfile(); }
 }
+
+
+/* ---------- rider profile, zones and route readiness ---------- */
+const profileDefaults = { rider_weight_kg:null, bike_weight_kg:null, height_cm:null, ftp:null, lthr:null, max_hr:null, power_zones:[], hr_zones:[], zones_source:'manual', intervals_athlete_id:null };
+let riderProfile = { ...profileDefaults }, profileLoaded = false;
+const profileStatus = (msg, bad=false) => { const el=$('profileStatus'); if(el){el.textContent=msg;el.style.color=bad?'var(--bad)':'var(--muted)';} };
+const parseZoneInput = value => String(value||'').split(',').map(x=>Number(x.trim())).filter(Number.isFinite);
+function renderZoneList(hostId, values, unit) {
+  const host=$(hostId); host.replaceChildren();
+  if(!values?.length){host.innerHTML='<p class="hint">No zones configured.</p>';return;}
+  values.forEach((v,i)=>{const row=document.createElement('div');row.className='zoneRow';const name=document.createElement('strong');name.textContent='Z'+(i+1);const range=document.createElement('span');range.textContent=(i?values[i-1]+'–':'0–')+v+' '+unit;const dot=document.createElement('span');dot.className='zoneSwatch';row.append(name,range,dot);host.append(row);});
+}
+function renderRiderProfile() {
+  const map={rpWeight:'rider_weight_kg',rpBikeWeight:'bike_weight_kg',rpHeight:'height_cm',rpFtp:'ftp',rpLthr:'lthr',rpMaxHr:'max_hr'};
+  for(const [id,key] of Object.entries(map)) $(id).value=riderProfile[key] ?? '';
+  $('rpPowerZones').value=(riderProfile.power_zones||[]).join(', ');
+  $('rpHrZones').value=(riderProfile.hr_zones||[]).join(', ');
+  renderZoneList('profilePowerZones',riderProfile.power_zones,'W');
+  renderZoneList('profileHrZones',riderProfile.hr_zones,'bpm');
+  updateRouteReadiness();
+}
+function readRiderForm() {
+  const num=id=>$(id).value.trim()===''?null:Number($(id).value);
+  return {...riderProfile,rider_weight_kg:num('rpWeight'),bike_weight_kg:num('rpBikeWeight'),height_cm:num('rpHeight'),ftp:num('rpFtp'),lthr:num('rpLthr'),max_hr:num('rpMaxHr'),power_zones:parseZoneInput($('rpPowerZones').value),hr_zones:parseZoneInput($('rpHrZones').value),zones_source:riderProfile.zones_source||'manual'};
+}
+async function loadRiderProfile() {
+  if(!catalogSession){profileLoaded=false;profileStatus('Sign in to your Catalog to save a profile across devices.');return;}
+  profileStatus('Loading your rider profile…');
+  try {
+    const {data,error}=await catalogClient.from('rider_profiles').select('*').eq('user_id',catalogSession.user.id).maybeSingle();
+    if(error) throw error;
+    riderProfile={...profileDefaults,...(data||{})}; profileLoaded=true;
+    renderRiderProfile(); profileStatus(data?'Profile loaded from your Ridesync account.':'No saved profile yet. Add your details and save.');
+  } catch(e) { profileStatus('Could not load profile: '+e.message,true); }
+}
+async function saveRiderProfile() {
+  if(!catalogSession) return profileStatus('Sign in to your Catalog before saving a profile.',true);
+  const next=readRiderForm();
+  if(next.rider_weight_kg!=null&&(next.rider_weight_kg<25||next.rider_weight_kg>250)) return profileStatus('Enter a rider weight between 25 and 250 kg.',true);
+  if(next.bike_weight_kg!=null&&(next.bike_weight_kg<3||next.bike_weight_kg>40)) return profileStatus('Enter a bike weight between 3 and 40 kg.',true);
+  if(next.ftp!=null&&(next.ftp<30||next.ftp>1000)) return profileStatus('Enter an FTP between 30 and 1000 W.',true);
+  if(next.power_zones.some((v,i)=>i&&v<=next.power_zones[i-1])||next.hr_zones.some((v,i)=>i&&v<=next.hr_zones[i-1])) return profileStatus('Zone boundaries must increase from left to right.',true);
+  profileStatus('Saving profile…');
+  try {
+    const row={...next,user_id:catalogSession.user.id,updated_at:new Date().toISOString()}; delete row.created_at;
+    const {data,error}=await catalogClient.from('rider_profiles').upsert(row,{onConflict:'user_id'}).select().single();
+    if(error) throw error; riderProfile={...profileDefaults,...data}; renderRiderProfile(); profileStatus('Rider profile saved to your account.');
+  } catch(e) { profileStatus('Could not save profile: '+e.message,true); }
+}
+function resetRiderForm(){riderProfile={...profileDefaults};renderRiderProfile();profileStatus('Fields reset. Save to store this profile.');}
+function updateRouteReadiness(){
+  const box=$('routeReadiness'); if(!box)return;
+  if(!R){box.hidden=true;return;} box.hidden=false;
+  const km=R.total/1000, ascent=R.hasEle?R.ascent:0, mass=(Number(riderProfile.rider_weight_kg)||0)+(Number(riderProfile.bike_weight_kg)||0), ftp=Number(riderProfile.ftp)||0;
+  let steep=0, maxGrade=0; if(R.hasEle&&R.G){for(let i=0;i<R.G.length;i++){const g=R.G[i];maxGrade=Math.max(maxGrade,g);if(g>=6)steep+=STEP/1000;}}
+  const density=km>0?ascent/km:0, wkg=ftp>0&&riderProfile.rider_weight_kg>0?ftp/riderProfile.rider_weight_kg:null;
+  let raw=(km/50)+(ascent/900)+(steep/8)+(maxGrade>10?0.2:0);
+  if(wkg) raw*=clamp(3.1/wkg,0.68,1.55);
+  if(mass>0) raw*=clamp(mass/85,0.75,1.3);
+  const score=raw<0.9?1:raw<1.7?2:raw<2.6?3:raw<3.7?4:5;
+  const labels=['','Easy','Moderate','Challenging','Very challenging','Extreme'];
+  $('routeScore').textContent=labels[score]+' · '+score+'/5';
+  const factors=[km.toFixed(1)+' km',R.hasEle?Math.round(ascent)+' m ascent':'elevation unavailable',R.hasEle?Math.round(density)+' m/km':'',wkg?wkg.toFixed(2)+' W/kg':'' ].filter(Boolean);
+  $('routeScoreStats').textContent=factors.join(' · ');
+  $('routeScoreReason').textContent=(wkg?'Adjusted for '+wkg.toFixed(2)+' W/kg':'Add your FTP and rider weight for a personalized fitness adjustment')+(mass?' and '+mass.toFixed(1)+' kg combined rider/bike weight.':'.')+(R.hasEle?' Steep sections are included.':' Elevation data is needed for a reliable climbing assessment.');
+}
+function icuZoneWatts(raw,ftp){
+  if(!Array.isArray(raw))return [];
+  // Intervals.icu stores power-zone boundaries as percentages of FTP.
+  return raw.map(v=>Math.round(Number(v)*ftp/100)).filter(Number.isFinite);
+}
+async function importIntervalsProfile(){
+  const key=String(cfg.icuKey||'').trim(); if(!key)throw new Error('Add your Intervals.icu API key first.');
+  const athlete=encodeURIComponent((cfg.icuId||'0').trim()||'0');
+  const headers={Authorization:'Basic '+btoa('API_KEY:'+key)};
+  const base='https://intervals.icu/api/v1/athlete/'+athlete;
+  const [aRes,sRes]=await Promise.all([fetch(base,{headers}),fetch(base+'/sport-settings/Ride',{headers})]);
+  if(!aRes.ok)throw new Error(icuStatusError(aRes.status));
+  if(!sRes.ok)throw new Error('Could not retrieve cycling sport settings ('+sRes.status+').');
+  const athleteData=await aRes.json(), sport=await sRes.json();
+  const ftp=Number(sport.ftp||sport.indoor_ftp||athleteData.ftp)||null;
+  const weight=Number(athleteData.weight||athleteData.weight_kg)||null;
+  const power=ftp?icuZoneWatts(sport.power_zones,ftp):[];
+  const hr=Array.isArray(sport.hr_zones)?sport.hr_zones.map(Number).filter(Number.isFinite):[];
+  riderProfile={...riderProfile,rider_weight_kg:weight||riderProfile.rider_weight_kg,ftp,lthr:Number(sport.lthr||athleteData.lthr)||riderProfile.lthr,max_hr:Number(sport.max_hr||athleteData.max_hr)||riderProfile.max_hr,power_zones:power.length?power:riderProfile.power_zones,hr_zones:hr.length?hr:riderProfile.hr_zones,zones_source:'intervals.icu',intervals_athlete_id:athleteData.id||cfg.icuId||'0'};
+  renderRiderProfile();
+  if(catalogSession) await saveRiderProfile(); else profileStatus('Imported into this session. Sign in to save it to your Ridesync account.');
+}
+$('btnProfileSave').onclick=saveRiderProfile;
+$('btnProfileReset').onclick=resetRiderForm;
+for(const id of ['rpWeight','rpBikeWeight','rpHeight','rpFtp','rpLthr','rpMaxHr','rpPowerZones','rpHrZones']) $(id).addEventListener('change',()=>{riderProfile=readRiderForm();riderProfile.zones_source='manual';renderZoneList('profilePowerZones',riderProfile.power_zones,'W');renderZoneList('profileHrZones',riderProfile.hr_zones,'bpm');updateRouteReadiness();});
 function catalogFormatRide(r) {
   const km = (Number(r.distance_m || 0) / 1000).toFixed(1);
   return km + ' km · ' + Math.round(r.elevation_gain_m || 0) + ' m climbing';
@@ -1309,7 +1431,7 @@ async function catalogLoadRide(rideItem) {
     catalogSay('Loading saved video and GPX…');
     const data = await catalogRequest('/api/catalog/' + encodeURIComponent(rideItem.id) + '/gpx');
     const response = await fetch(data.url); if (!response.ok) throw new Error('Could not download the saved GPX file.');
-    const text = await response.text(); R = parseGpx(text); buildGrid();
+    const text = await response.text(); R = parseGpx(text); buildGrid(); updateRouteReadiness();
     $('yturl').value = rideItem.youtube_url; loadVideo();
     $('gpxInfo').textContent = catalogFormatRide(rideItem) + (R.hasEle ? ', elevation data available.' : ', no elevation data.');
     $('catalogBox').open = false; $('setup').open = true;
@@ -1358,12 +1480,12 @@ $('yturl').addEventListener('keydown', e => { if (e.key === 'Enter') loadVideo()
 $('gpxfile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
-    R = parseGpx(await f.text()); buildGrid();
+    R = parseGpx(await f.text()); buildGrid(); updateRouteReadiness();
     const km = (R.total / 1000).toFixed(1);
     $('gpxInfo').textContent = km + ' km' + (R.hasEle ? ', ' + Math.round(R.ascent) + ' m climbing' : ', no elevation data') + (R.hasTime ? ', with timestamps.' : ', no timestamps (route is spread evenly over the video).');
     log('Route loaded: ' + f.name + ' (' + km + ' km, timestamps ' + (R.hasTime ? 'yes' : 'no') + ', elevation ' + (R.hasEle ? 'yes' : 'no') + ').');
     say('Route loaded.', 3000);
-  } catch (err) { R = null; $('gpxInfo').textContent = err.message; say(err.message, 8000, true); }
+  } catch (err) { R = null; updateRouteReadiness(); $('gpxInfo').textContent = err.message; say(err.message, 8000, true); }
 });
 document.querySelectorAll('[data-s0]').forEach(b => b.onclick = () => setS0(s0() + (+b.dataset.s0)));
 function setS0(v) { if (!videoId) return say('Load the video first.', 4000, true); cfg.starts[videoId] = v; saveCfg(); $('s0val').textContent = fmtTime(v); if (ride.running) rebase('Route start changed'); }
@@ -1387,6 +1509,7 @@ $('icuKey').onchange = e => { cfg.icuKey = e.target.value.trim(); saveCfg(); };
 $('icuShow').onchange = e => { $('icuKey').type = e.target.checked ? 'text' : 'password'; };
 [['icuAuto', 'icuAuto'], ['icuVirtual', 'icuVirtual'], ['icuMap', 'icuMap'], ['demoSync', 'demoSync']].forEach(([id, k]) => { $(id).checked = !!cfg[k]; $(id).onchange = e => { cfg[k] = e.target.checked; saveCfg(); }; });
 $('btnIcuTest').onclick = () => { cfg.icuId = $('icuId').value.trim(); cfg.icuKey = $('icuKey').value.trim(); saveCfg(); icuTest(); };
+$('btnIcuImportProfile').onclick = async () => { cfg.icuId=$('icuId').value.trim(); cfg.icuKey=$('icuKey').value.trim(); saveCfg(); $('icuImportMsg').textContent='Importing…'; try { await importIntervalsProfile(); $('icuImportMsg').textContent='Imported cycling settings and zones.'; } catch(e) { $('icuImportMsg').textContent=e.message; } };
 $('btnUpload').onclick = () => { if (dlgSess) uploadSession(dlgSess); };
 $('btnDownload').onclick = () => { if (dlgSess) downloadTcx(dlgSess); };
 $('btnSessClose').onclick = closeSess;
