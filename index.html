@@ -159,35 +159,48 @@ body.rfs #profile{cursor:crosshair}
 }
 @media (orientation:portrait){body.rfs .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}body.rfs .second{top:auto;bottom:calc(126px + env(safe-area-inset-bottom));right:8px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:72%}body.rfs #profile{bottom:calc(116px + env(safe-area-inset-bottom))}}
 
-/* Live telemetry overlay */
+/* Live telemetry HUD — compact, single-row fullscreen layout */
 .videoWrap{overflow:hidden}
-.telemetryHud{position:absolute;z-index:5;left:12px;top:12px;right:12px;display:flex;align-items:flex-start;gap:10px;pointer-events:auto;filter:drop-shadow(0 3px 8px #0009)}
+.telemetryHud{position:absolute;z-index:6;left:10px;top:10px;right:10px;display:grid;grid-template-columns:clamp(82px,9vw,112px) minmax(0,1fr) auto;align-items:start;gap:clamp(8px,1.4vw,18px);pointer-events:none;filter:drop-shadow(0 2px 5px #0007)}
 .telemetryHud.hiddenHud{display:none}
-.hudGauges{display:flex;gap:8px;flex-wrap:wrap;max-width:min(76%,620px)}
-.hudGauge{width:clamp(82px,12vw,116px);aspect-ratio:1;border:1px solid #ffffff35;border-radius:50%;background:rgba(13,18,22,.78);backdrop-filter:blur(5px);display:grid;place-items:center;position:relative;color:#fff}
-.hudGauge svg{position:absolute;inset:7%;width:86%;height:86%;overflow:visible}
-.hudGauge .gValue{font:700 clamp(20px,3vw,30px)/1 var(--num);font-variant-numeric:tabular-nums;z-index:1;text-shadow:0 2px 4px #000}
-.hudGauge .gUnit{font:600 10px var(--num);color:#c6d0d5;z-index:1;margin-top:-17px}
-.hudGauge .gLabel{position:absolute;bottom:13%;font:600 10px var(--num);letter-spacing:.08em;text-transform:uppercase;color:#c6d0d5}
-.hudMap{width:clamp(100px,17vw,160px);aspect-ratio:1;border:1px solid #ffffff35;border-radius:12px;background:rgba(13,18,22,.78);backdrop-filter:blur(5px);padding:7px;pointer-events:none;margin-left:auto}
+.hudMap{grid-column:1;grid-row:1;width:100%;aspect-ratio:1;border:1px solid #ffffff25;border-radius:10px;background:rgba(13,18,22,.34);backdrop-filter:blur(3px);padding:5px;margin:0;pointer-events:none}
 .hudMap svg{width:100%;height:100%;display:block}
-.hudReadouts{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end;margin-top:8px}
-.hudChip{background:rgba(13,18,22,.82);border:1px solid #ffffff30;border-radius:7px;padding:4px 8px;color:#fff;font:600 13px var(--num);white-space:nowrap}
-.hudChip small{color:#b7c1c7;font:500 9px system-ui;display:block;text-transform:uppercase;letter-spacing:.06em}
+.hudGauges{grid-column:2;grid-row:1;display:flex;justify-content:center;align-items:flex-start;gap:clamp(8px,1.8vw,24px);flex-wrap:nowrap;min-width:0;max-width:none}
+.hudGauge{width:clamp(64px,7vw,82px);aspect-ratio:1;border:1px solid #ffffff24;border-radius:50%;background:rgba(13,18,22,.30);backdrop-filter:blur(2px);display:grid;place-items:center;position:relative;color:#fff;opacity:.82}
+.hudGauge svg{position:absolute;inset:7%;width:86%;height:86%;overflow:visible}
+.hudGauge .gValue{font:700 clamp(17px,2vw,23px)/1 var(--num);font-variant-numeric:tabular-nums;z-index:1;text-shadow:0 1px 3px #000}
+.hudGauge .gUnit{font:600 8px var(--num);color:#e0e5e8;z-index:1;margin-top:-12px}
+.hudGauge .gLabel{position:absolute;bottom:12%;font:600 8px var(--num);letter-spacing:.07em;text-transform:uppercase;color:#e0e5e8}
+.hudReadouts{grid-column:3;grid-row:1;display:grid;grid-template-columns:repeat(2,minmax(76px,auto));gap:5px;align-self:start;margin:0;justify-content:end;max-width:230px}
+.hudChip{background:rgba(13,18,22,.38);border:1px solid #ffffff24;border-radius:6px;padding:4px 7px;color:#fff;font:600 12px var(--num);white-space:nowrap;text-shadow:0 1px 2px #000}
+.hudChip small{color:#d1d8dc;font:500 8px system-ui;display:block;text-transform:uppercase;letter-spacing:.06em}
 .hudGauge.off,.hudMap.off{display:none}
 .hudControls{display:flex;gap:8px;flex-wrap:wrap}
 .hudSettings{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--panel)}
 .hudSettings .check{min-height:32px}
-@media(max-width:600px){
- .telemetryHud{left:6px;right:6px;top:6px;gap:5px}
- .hudGauges{gap:4px;max-width:100%;flex:1}
- .hudGauge{width:clamp(64px,18vw,88px)}
- .hudGauge .gLabel{font-size:8px}
- .hudGauge .gUnit{font-size:8px;margin-top:-12px}
- .hudMap{width:82px;padding:4px;border-radius:8px}
+/* In immersive mode the HUD replaces the old dashboard, rather than stacking over it. */
+body.rfs .dash,body.rfs .second{display:none!important}
+body.rfs .telemetryHud{left:10px;right:10px;top:10px}
+body.rfs .hudMap{width:clamp(78px,8vw,104px)}
+body.rfs .hudGauge{width:clamp(62px,6.2vw,78px)}
+body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-width:190px}
+@media(max-width:760px){
+ .telemetryHud{left:6px;right:6px;top:6px;grid-template-columns:68px minmax(0,1fr);gap:5px}
+ .hudMap{width:68px;padding:4px}
+ .hudGauges{grid-column:2;justify-content:center;gap:4px;flex-wrap:wrap}
+ .hudGauge{width:clamp(52px,12vw,68px)}
+ .hudGauge .gLabel{font-size:7px}
+ .hudGauge .gUnit{font-size:7px;margin-top:-9px}
+ .hudReadouts{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:none}
+ .hudChip{font-size:10px;padding:3px 5px}
+}
+@media(max-width:430px){
+ .hudMap{width:58px}
+ .hudGauge{width:50px}
+ .hudGauge .gValue{font-size:15px}
+ .hudGauge .gLabel{font-size:6px}
  .hudReadouts{display:none}
 }
-
 </style>
 </head>
 <body>
