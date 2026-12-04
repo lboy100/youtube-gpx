@@ -35,6 +35,47 @@ function videoIdFrom(input = '') {
   } catch {}
   return null;
 }
+
+function playlistIdFrom(input = '') {
+  const value = String(input).trim();
+  if (/^[\w-]{10,}$/.test(value)) return value;
+  try {
+    const u = new URL(value);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    if (host === 'youtube.com' || host === 'music.youtube.com') {
+      const list = u.searchParams.get('list');
+      if (list && /^[\w-]{10,}$/.test(list)) return list;
+    }
+  } catch {}
+  return null;
+}
+async function youtubeApi(resource, params) {
+  const endpoint = new URL(`https://youtube.googleapis.com/youtube/v3/${resource}`);
+  endpoint.search = new URLSearchParams({ ...params, key: process.env.YOUTUBE_API_KEY });
+  const response = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) {
+    let detail = '';
+    try { detail = (await response.json()).error?.message || ''; } catch {}
+    throw apiError(502, `YouTube API returned HTTP ${response.status}${detail ? `: ${detail}` : ''}.`);
+  }
+  return response.json();
+}
+function videoPayload(item) {
+  const id = item.id;
+  const s = item.snippet || {};
+  const thumbs = s.thumbnails || {};
+  const thumbnail = thumbs.maxres?.url || thumbs.standard?.url || thumbs.high?.url || thumbs.medium?.url || thumbs.default?.url || null;
+  return {
+    video_id: id,
+    url: `https://www.youtube.com/watch?v=${id}`,
+    title: s.title || '',
+    channel_name: s.channelTitle || '',
+    description: s.description || '',
+    thumbnail_url: thumbnail,
+    links: extractLinks(s.description || '')
+  };
+}
+
 function classifyUrl(raw) {
   let u; try { u = new URL(raw); } catch { return 'other'; }
   const h = u.hostname.toLowerCase();
@@ -54,7 +95,8 @@ function extractLinks(description = '') {
     try {
       const u = new URL(raw);
       if (!['http:', 'https:'].includes(u.protocol)) continue;
-      if (!found.has(u.href)) found.set(u.href, { url: u.href, source: classifyUrl(u.href) });
+      const source = classifyUrl(u.href);
+       if (source !== 'other' && !found.has(u.href)) found.set(u.href, { url: u.href, source });
     } catch {}
   }
   return [...found.values()];
@@ -109,17 +151,51 @@ app.post('/api/youtube/inspect', async (req, reply) => {
   const id = videoIdFrom(req.body?.url || req.body?.videoId);
   if (!id) throw apiError(400, 'Enter a valid YouTube video URL or 11-character video ID.');
   if (!process.env.YOUTUBE_API_KEY) throw apiError(503, 'YouTube API is not configured on the server yet.');
-  const endpoint = new URL('https://youtube.googleapis.com/youtube/v3/videos');
-  endpoint.search = new URLSearchParams({ part: 'snippet', id, key: process.env.YOUTUBE_API_KEY });
-  const response = await fetch(endpoint, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw apiError(502, `YouTube API returned HTTP ${response.status}.`);
-  const body = await response.json();
+  const body = await youtubeApi('videos', { part: 'snippet', id });
   const item = body.items?.[0];
   if (!item) throw apiError(404, 'YouTube could not find public metadata for that video.');
-  const s = item.snippet || {};
-  const thumbs = s.thumbnails || {};
-  const thumbnail = thumbs.maxres?.url || thumbs.standard?.url || thumbs.high?.url || thumbs.medium?.url || thumbs.default?.url || null;
-  return reply.send({ video_id: id, url: `https://www.youtube.com/watch?v=${id}`, title: s.title || '', channel_name: s.channelTitle || '', description: s.description || '', thumbnail_url: thumbnail, links: extractLinks(s.description || '') });
+  return reply.send(videoPayload(item));
+});
+
+app.post('/api/youtube/playlist', async (req, reply) => {
+  await userContext(req);
+  if (!process.env.YOUTUBE_API_KEY) throw apiError(503, 'YouTube API is not configured on the server yet.');
+  const playlistId = playlistIdFrom(req.body?.url || req.body?.playlistId);
+  if (!playlistId) throw apiError(400, 'Enter a valid YouTube playlist URL containing a valid playlist ID in its list= parameter.');
+
+  // Inspect up to 200 playlist entries to keep API quota and response size predictable.
+  const maxItems = 200;
+  const videoIds = [];
+  let pageToken;
+  let truncated = false;
+  do {
+    const params = { part: 'snippet,contentDetails', playlistId, maxResults: '50' };
+    if (pageToken) params.pageToken = pageToken;
+    const page = await youtubeApi('playlistItems', params);
+    for (const entry of (page.items || [])) {
+      const id = entry.contentDetails?.videoId || entry.snippet?.resourceId?.videoId;
+      if (id && !videoIds.includes(id)) videoIds.push(id);
+      if (videoIds.length >= maxItems) break;
+    }
+    pageToken = page.nextPageToken;
+    if (videoIds.length >= maxItems) {
+      truncated = !!pageToken;
+      break;
+    }
+  } while (pageToken);
+
+  if (!videoIds.length) throw apiError(404, 'No accessible videos were found in that playlist.');
+
+  // YouTube videos.list accepts up to 50 IDs per request.
+  const details = [];
+  for (let i = 0; i < videoIds.length; i += 50) {
+    const batch = videoIds.slice(i, i + 50);
+    const body = await youtubeApi('videos', { part: 'snippet', id: batch.join(',') });
+    details.push(...(body.items || []));
+  }
+  const byId = new Map(details.map(item => [item.id, videoPayload(item)]));
+  const items = videoIds.map(id => byId.get(id)).filter(Boolean);
+  return reply.send({ playlist_id: playlistId, items, total: items.length, truncated });
 });
 
 app.get('/api/catalog', async req => {
