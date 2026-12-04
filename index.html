@@ -178,6 +178,16 @@ body.rfs #profile{cursor:crosshair}
 .hudControls{display:flex;gap:8px;flex-wrap:wrap}
 .hudSettings{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--panel)}
 .hudSettings .check{min-height:32px}
+.syncAnalysis{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:rgba(13,18,22,.28)}
+.syncAnalysis .syncHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;color:var(--text)}
+.syncAnalysis .syncGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
+.syncAnalysis .syncItem{display:flex;justify-content:space-between;gap:8px}
+.syncAnalysis .syncItem strong{color:var(--text);font-weight:600}
+.syncAnalysis .syncNote{color:var(--muted);font-size:12px;line-height:1.4}
+.syncBadge{display:inline-flex;padding:3px 7px;border-radius:999px;font-size:11px;font-weight:800;background:#1d5638;color:#a8f0c2}
+.syncBadge.warn{background:#66501b;color:#ffe08a}
+.syncBadge.bad{background:#682d2d;color:#ffb0a7}
+@media(max-width:520px){.syncAnalysis .syncGrid{grid-template-columns:1fr}}
 /* In immersive mode the HUD replaces the old dashboard, rather than stacking over it. */
 body.rfs .dash,body.rfs .second{display:none!important}
 body.rfs .telemetryHud{left:10px;right:10px;top:10px}
@@ -354,7 +364,10 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
             <label style="flex:1;min-width:120px">Sync point GPX position (km)<input id="alignPointKm" type="number" min="0" step="0.1" value="0"></label>
             <button class="btn small" id="btnAddSyncPoint">Add point at current video time</button>
           </div>
-          <p class="hint" id="alignSummary">Load a video and GPX to configure alignment.</p><div id="alignPoints" class="hint"></div>
+          <div class="row"><button class="btn small primary" id="btnAnalyzeGpx">Analyze GPX timing</button></div>
+          <p class="hint" id="alignSummary">Load a video and GPX to configure alignment.</p>
+          <div id="gpxAnalysis" class="syncAnalysis hint" aria-live="polite">GPX timing diagnostics will appear here after analysis.</div>
+          <div id="alignPoints" class="hint"></div>
         </div>
         <div class="field">
           <div class="row">
@@ -545,26 +558,73 @@ function parseGpx(text) {
     const lat = parseFloat(n.getAttribute('lat')), lon = parseFloat(n.getAttribute('lon'));
     if (!isFinite(lat) || !isFinite(lon)) continue;
     const e = n.getElementsByTagNameNS('*', 'ele')[0], t = n.getElementsByTagNameNS('*', 'time')[0];
-    pts.push({ lat, lon, ele: e ? parseFloat(e.textContent) : NaN, t: t ? Date.parse(t.textContent) : NaN });
+    const rawTime = t ? Date.parse(t.textContent) : NaN;
+    pts.push({ lat, lon, ele: e ? parseFloat(e.textContent) : NaN, t: Number.isFinite(rawTime) ? rawTime : NaN });
   }
   if (pts.length < 2) throw new Error('No track points found in that file.');
   const n = pts.length, D = new Float64Array(n), E = new Float64Array(n), T = new Float64Array(n), LAT = new Float64Array(n), LON = new Float64Array(n);
-  let timed = 0, t0 = NaN, lastE = NaN;
-  for (const p of pts) if (isFinite(p.t)) { timed++; if (isNaN(t0)) t0 = p.t; }
-  const hasTime = timed >= n * 0.9;
-  const hasEle = pts.filter(p => isFinite(p.ele)).length >= n * 0.5;
-  for (let i = 0; i < n; i++) {
-    LAT[i] = pts[i].lat; LON[i] = pts[i].lon;
-    D[i] = i ? D[i - 1] + hav(pts[i - 1], pts[i]) : 0;
-    if (isFinite(pts[i].ele)) lastE = pts[i].ele;
-    E[i] = isFinite(lastE) ? lastE : 0;
-    const tt = hasTime && isFinite(pts[i].t) ? (pts[i].t - t0) / 1000 : (i ? T[i - 1] : 0);
-    T[i] = i ? Math.max(tt, T[i - 1]) : 0;
+  let timed = 0, lastE = NaN;
+  const timeIndexes=[];
+  for(let i=0;i<n;i++) if(Number.isFinite(pts[i].t)){timed++;timeIndexes.push(i);}
+  const timeCoverage=timed/n, hasTime=timeCoverage>=0.9, hasEle=pts.filter(p=>isFinite(p.ele)).length>=n*0.5;
+  for(let i=0;i<n;i++){
+    LAT[i]=pts[i].lat;LON[i]=pts[i].lon;
+    D[i]=i?D[i-1]+hav(pts[i-1],pts[i]):0;
+    if(Number.isFinite(pts[i].ele))lastE=pts[i].ele;
+    E[i]=Number.isFinite(lastE)?lastE:0;
   }
-  if (hasEle) { const first = pts.find(p => isFinite(p.ele)).ele; for (let i = 0; i < n && !isFinite(pts[i].ele); i++) E[i] = first; }
-  const r = { D, E, T, LAT, LON, total: D[n - 1], hasTime, hasEle, rideDate: hasTime && isFinite(t0) ? new Date(t0).toISOString() : '', synth: false };
-  let i = 0; while (i < n - 1 && D[i] < 8) i++; r.tMove = T[i];
+  let t0=NaN;
+  if(hasTime){
+    // Use real timestamps where present. Fill isolated missing values by distance interpolation,
+    // avoiding artificial zero-time plateaus caused by simply copying the previous timestamp.
+    for(const i of timeIndexes){if(!Number.isFinite(t0))t0=pts[i].t;}
+    const raw=new Float64Array(n);raw.fill(NaN);
+    for(const i of timeIndexes)raw[i]=(pts[i].t-t0)/1000;
+    const first=timeIndexes[0],last=timeIndexes[timeIndexes.length-1];
+    for(let i=0;i<first;i++)raw[i]=raw[first];
+    for(let z=0;z<timeIndexes.length-1;z++){
+      const a=timeIndexes[z],b=timeIndexes[z+1],ta=raw[a],tb=raw[b];
+      const spanD=D[b]-D[a];
+      for(let i=a+1;i<b;i++){
+        const f=spanD>0?(D[i]-D[a])/spanD:(i-a)/(b-a);
+        raw[i]=ta+(tb-ta)*f;
+      }
+    }
+    for(let i=last+1;i<n;i++)raw[i]=raw[last];
+    // Preserve monotonicity while allowing true long timestamp gaps to remain visible.
+    for(let i=0;i<n;i++)T[i]=i?Math.max(raw[i],T[i-1]):Math.max(0,raw[i]);
+  }else{
+    for(let i=0;i<n;i++)T[i]=0;
+  }
+  if(hasEle){const firstEle=pts.find(p=>isFinite(p.ele)).ele;for(let i=0;i<n&&!isFinite(pts[i].ele);i++)E[i]=firstEle;}
+  const timing=hasTime?analyzeGpxTimingArrays(D,T,pts,timeCoverage):{
+    timeCoverage,hasTime:false,medianInterval:null,pauseCount:0,pauseSeconds:0,gapCount:0,gapSeconds:0,
+    stationaryCount:0,stationarySeconds:0,maxSpeed:null,implausibleCount:0,quality:'low',notes:['Insufficient timestamp coverage; distance-based timing will be required.']
+  };
+  const r={D,E,T,LAT,LON,total:D[n-1],hasTime,hasEle,rideDate:hasTime&&Number.isFinite(t0)?new Date(t0).toISOString():'',synth:false,timeCoverage,timing};
+  let i=0;while(i<n-1&&D[i]<8)i++;r.tMove=T[i];
   return r;
+}
+function analyzeGpxTimingArrays(D,T,pts,timeCoverage){
+  const intervals=[],speeds=[];let pauseCount=0,pauseSeconds=0,gapCount=0,gapSeconds=0,stationaryCount=0,stationarySeconds=0,implausibleCount=0;
+  for(let i=1;i<D.length;i++){
+    const dt=T[i]-T[i-1],dd=D[i]-D[i-1];
+    if(dt>0&&dt<3600)intervals.push(dt);
+    if(dt>=30&&dd<15){pauseCount++;pauseSeconds+=dt;}
+    else if(dt>=30&&dd>=15){gapCount++;gapSeconds+=dt;}
+    if(dt>=10&&dd/dt<0.25){stationaryCount++;stationarySeconds+=dt;}
+    if(dt>0){const v=dd/dt*3.6;if(v>90)implausibleCount++;else if(v>0)speeds.push(v);}
+  }
+  const sorted=intervals.slice().sort((a,b)=>a-b),medianInterval=sorted.length?sorted[Math.floor(sorted.length/2)]:null;
+  let maxSpeed=null;for(const v of speeds)if(maxSpeed===null||v>maxSpeed)maxSpeed=v;
+  const notes=[];
+  if(timeCoverage<0.99)notes.push('Some missing timestamps were interpolated between recorded points.');
+  if(pauseCount)notes.push(pauseCount+' long low-movement timestamp interval(s) may represent stops or recording pauses.');
+  if(gapCount)notes.push(gapCount+' long intervals with substantial distance movement may indicate recording gaps or sparse sampling.');
+  if(implausibleCount)notes.push(implausibleCount+' point-to-point speed spike(s) exceed 90 km/h; inspect for GPS jumps.');
+  if(!notes.length)notes.push('No major timestamp gaps or obvious speed spikes were detected. This does not prove that the video and GPX are the same recording.');
+  const quality=timeCoverage>=0.99&&implausibleCount===0&&gapCount===0?'high':timeCoverage>=0.9?'medium':'low';
+  return {timeCoverage,hasTime:true,medianInterval,pauseCount,pauseSeconds,gapCount,gapSeconds,stationaryCount,stationarySeconds,maxSpeed,implausibleCount,quality,notes};
 }
 function buildGrid() {
   const N = Math.max(2, Math.floor(R.total / STEP) + 1), raw = new Float64Array(N);
@@ -1093,8 +1153,9 @@ function startRide(demo, opts) {
   ride.demo = !!demo; ride.demoLaps = !!(demo && opts && opts.laps);
   if (ride.demoLaps) { savedLoop = { s: loop.s, e: loop.e, on: loop.on }; loop.s = 900; loop.e = 1900; loop.on = true; }
   if (!R.hasTime && !R.synth) {
-    const dur = virtual ? R.total / (25 / 3.6) : V.duration();
-    if (dur > 0) { synthTimes(dur); log('GPX has no timestamps; spreading the route evenly over the video.'); }
+    const fullDur = virtual ? R.total / (25 / 3.6) : V.duration();
+    const dur = Math.max(1, fullDur - off());
+    if (dur > 0) { synthTimes(dur); log('GPX has no reliable timestamps; using distance-based timing across the available video duration.'); }
   }
   rec = newRec(); rec.demo = !!demo; loopArmed = true;
   ride.running = true; ride.dUser = distAtTime(V.time() - off()); ride.vSm = 0; rateSm = 1; lastTv = null; pausedByUs = false; lowSince = null; sim.t = 0;
@@ -1838,14 +1899,54 @@ $('gpxfile').addEventListener('change', async e => {
   try {
     R = parseGpx(await f.text()); buildGrid(); updateRouteReadiness();
     const km = (R.total / 1000).toFixed(1);
-    $('gpxInfo').textContent = km + ' km' + (R.hasEle ? ', ' + Math.round(R.ascent) + ' m climbing' : ', no elevation data') + (R.hasTime ? ', with timestamps.' : ', no timestamps (route is spread evenly over the video).');
+    $('gpxInfo').textContent = km + ' km' + (R.hasEle ? ', ' + Math.round(R.ascent) + ' m climbing' : ', no elevation data') + (R.hasTime ? ', timestamps '+Math.round(R.timeCoverage*100)+'% complete.' : ', no reliable timestamps (distance-based timing required).');
     log('Route loaded: ' + f.name + ' (' + km + ' km, timestamps ' + (R.hasTime ? 'yes' : 'no') + ', elevation ' + (R.hasEle ? 'yes' : 'no') + ').'); renderAlignmentUi();
     say('Route loaded.', 3000);
   } catch (err) { R = null; updateRouteReadiness(); $('gpxInfo').textContent = err.message; renderAlignmentUi(); say(err.message, 8000, true); }
 });
 
+function fmtDurationShort(sec){
+  if(!Number.isFinite(sec)||sec<=0)return '0s';
+  const s=Math.round(sec),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;
+  return h?h+'h '+m+'m':m?m+'m '+r+'s':r+'s';
+}
+function renderGpxAnalysis(){
+  const host=$('gpxAnalysis');if(!host)return;
+  if(!R){host.textContent='Load a GPX file to inspect its timing quality.';return;}
+  const a=R.timing;
+  if(!a){host.textContent=R.hasTime?'Timestamped route; diagnostics unavailable.':'No reliable timestamps. Ridesync will need to estimate timing from distance and video duration.';return;}
+  const badge=a.quality==='high'?'High':a.quality==='medium'?'Medium':'Low';
+  const cls=a.quality==='high'?'syncBadge':a.quality==='medium'?'syncBadge warn':'syncBadge bad';
+  const items=[
+    ['Timestamp coverage',(a.timeCoverage*100).toFixed(1)+'%'],
+    ['Median sample interval',a.medianInterval==null?'—':a.medianInterval.toFixed(1)+' s'],
+    ['Likely pauses',a.pauseCount+' · '+fmtDurationShort(a.pauseSeconds)],
+    ['Possible recording gaps',a.gapCount+' · '+fmtDurationShort(a.gapSeconds)],
+    ['Low-movement intervals',a.stationaryCount],
+    ['GPS speed spikes',a.implausibleCount],
+    ['Maximum sampled speed',a.maxSpeed==null?'—':a.maxSpeed.toFixed(1)+' km/h']
+  ];
+  host.replaceChildren();
+  const head=document.createElement('div');head.className='syncHead';
+  const title=document.createElement('span');title.textContent='GPX timing diagnostics';
+  const badgeEl=document.createElement('span');badgeEl.className=cls;badgeEl.textContent=badge+' confidence';
+  head.append(title,badgeEl);host.append(head);
+  const grid=document.createElement('div');grid.className='syncGrid';
+  for(const [label,value] of items){const row=document.createElement('div');row.className='syncItem';const l=document.createElement('span');l.textContent=label;const v=document.createElement('strong');v.textContent=value;row.append(l,v);grid.append(row);}
+  host.append(grid);
+  for(const note of a.notes||[]){const p=document.createElement('div');p.className='syncNote';p.textContent='• '+note;host.append(p);}
+  const disclaimer=document.createElement('div');disclaimer.className='syncNote';disclaimer.textContent=R.hasTime?'Diagnostics assess GPX data quality only. Video correspondence and edit points still need to be established.':'No timestamp-based alignment is possible from this file alone.';host.append(disclaimer);
+}
+function analyzeLoadedGpx(){
+  if(!R)return say('Load a GPX file first.',4000,true);
+  renderGpxAnalysis();
+  const a=R.timing;
+  log('GPX timing analysis: '+(R.hasTime?'timestamps '+(R.timeCoverage*100).toFixed(1)+'%, quality '+(a?.quality||'unknown')+', '+(a?.pauseCount||0)+' likely pauses, '+(a?.gapCount||0)+' possible gaps.':'insufficient timestamps; distance-based timing required.'));
+  say('GPX timing analysis complete.',3500);
+}
 function renderAlignmentUi() {
   if (!$('alignStartKm')) return;
+  renderGpxAnalysis();
   const totalKm = R ? R.total / 1000 : 0, a = activeAlignment();
   $('alignStartKm').max = totalKm.toFixed(2); $('alignEndKm').max = totalKm.toFixed(2); $('alignPointKm').max = totalKm.toFixed(2);
   if (a) {
@@ -1886,6 +1987,7 @@ function addRouteSyncPoint() {
   saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route sync point added');
   say(`Sync point added at ${fmtTime(t+off())} → ${(d/1000).toFixed(2)} km.`,5000);
 }
+$('btnAnalyzeGpx').onclick = analyzeLoadedGpx;
 $('btnFitRoute').onclick = fitRouteToVideo;
 $('btnClearAlignment').onclick = clearRouteAlignment;
 $('btnAddSyncPoint').onclick = addRouteSyncPoint;
