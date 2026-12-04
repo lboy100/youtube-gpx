@@ -178,6 +178,7 @@ body.rfs #profile{cursor:crosshair}
 .hudControls{display:flex;gap:8px;flex-wrap:wrap}
 .hudSettings{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--panel)}
 .hudSettings .check{min-height:32px}
+textarea{font:inherit;color:inherit}
 .syncAnalysis{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:rgba(13,18,22,.28)}
 .syncAnalysis .syncHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;color:var(--text)}
 .syncAnalysis .syncGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
@@ -365,6 +366,23 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
             <button class="btn small" id="btnAddSyncPoint">Add point at current video time</button>
           </div>
           <div class="row"><button class="btn small primary" id="btnAnalyzeGpx">Analyze GPX timing</button></div>
+          <div class="field">
+            <label for="chapterText">Video chapters / landmark timestamps</label>
+            <textarea id="chapterText" rows="9" style="width:100%;padding:10px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;color:var(--text);font:13px/1.5 system-ui">00:00 Start of the Coastal Ride
+01:41 The Pomer-Premantura Bridge Over the Water
+04:40 The Quiet Village of Pomer
+06:02 Church of St. Foška
+28:48 Discovering an Abandoned Shooting Range
+37:44 Entering the Epic Cave Romanae (Roman Quarry)
+44:18 Pješčana Uvala (Sandy Cove)
+51:47 Spectacular View of Kaštanjež Bay
+58:18 Boats at Kaštanjež Harbor
+59:25 Historic Fishing Village of Banjole
+1:13:59 Riding the Brand New Red Bike Path</textarea>
+            <p class="hint">Paste chapter lines as mm:ss or hh:mm:ss followed by the landmark name. Ridesync matches them to named GPX waypoints and uses the GPX timestamps to calculate the video-to-route timeline.</p>
+          </div>
+          <div class="row"><button class="btn small primary" id="btnAutoAlignChapters">Auto-align from chapters</button></div>
+          <div id="chapterAlignmentReport" class="syncAnalysis hint" aria-live="polite">Chapter-based synchronization has not been run.</div>
           <p class="hint" id="alignSummary">Load a video and GPX to configure alignment.</p>
           <div id="gpxAnalysis" class="syncAnalysis hint" aria-live="polite">GPX timing diagnostics will appear here after analysis.</div>
           <div id="alignPoints" class="hint"></div>
@@ -601,7 +619,16 @@ function parseGpx(text) {
     timeCoverage,hasTime:false,medianInterval:null,pauseCount:0,pauseSeconds:0,gapCount:0,gapSeconds:0,
     stationaryCount:0,stationarySeconds:0,maxSpeed:null,implausibleCount:0,quality:'low',notes:['Insufficient timestamp coverage; distance-based timing will be required.']
   };
-  const r={D,E,T,LAT,LON,total:D[n-1],hasTime,hasEle,rideDate:hasTime&&Number.isFinite(t0)?new Date(t0).toISOString():'',synth:false,timeCoverage,timing};
+  const waypoints=[];
+  for(const w of [...doc.getElementsByTagNameNS('*','wpt')]){
+    const lat=parseFloat(w.getAttribute('lat')),lon=parseFloat(w.getAttribute('lon'));
+    if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+    const name=w.getElementsByTagNameNS('*','name')[0]?.textContent?.trim()||'Unnamed waypoint';
+    let best=Infinity,bi=0;
+    for(let j=0;j<n;j++){const dd=hav({lat,lon},{lat:LAT[j],lon:LON[j]});if(dd<best){best=dd;bi=j;}}
+    waypoints.push({name,lat,lon,index:bi,nearestM:best,d:D[bi],t:T[bi]});
+  }
+  const r={D,E,T,LAT,LON,total:D[n-1],hasTime,hasEle,rideDate:hasTime&&Number.isFinite(t0)?new Date(t0).toISOString():'',synth:false,timeCoverage,timing,waypoints};
   let i=0;while(i<n-1&&D[i]<8)i++;r.tMove=T[i];
   return r;
 }
@@ -1987,7 +2014,105 @@ function addRouteSyncPoint() {
   saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route sync point added');
   say(`Sync point added at ${fmtTime(t+off())} → ${(d/1000).toFixed(2)} km.`,5000);
 }
+
+function parseChapterStamp(s){
+  const m=String(s).trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  if(!m)return null;
+  return (m[1]?Number(m[1])*3600:0)+Number(m[2])*60+Number(m[3]);
+}
+function normPlace(s){
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[–—-]/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+}
+function chapterWaypointMatch(label,waypoints){
+  const q=normPlace(label);
+  const rules=[
+    [/bridge|premantura/,/pomer.*bridge|bridge/],
+    [/roman|romanae|quarry|cave/,/cave romanae|roman quarr/],
+    [/kastanjez|kastanje|viewpoint|spectacular view/,/view of kastanjez/],
+    [/harbor|harbour|port/,/kastanjez harbor/],
+    [/bike path|bike road|red path/,/new bike road/]
+  ];
+  for(const [trigger,target] of rules){
+    if(trigger.test(q)){
+      const w=waypoints.find(x=>target.test(normPlace(x.name)));
+      if(w)return w;
+    }
+  }
+  let best=null,bestScore=0;
+  const tokens=q.split(' ').filter(x=>x.length>3);
+  for(const w of waypoints){
+    const wn=normPlace(w.name),hits=tokens.filter(t=>wn.includes(t)).length;
+    const score=tokens.length?hits/tokens.length:0;
+    if(score>bestScore){bestScore=score;best=w;}
+  }
+  return bestScore>=0.5?best:null;
+}
+function autoAlignFromChapters(){
+  if(!R||!videoId)return say('Load the video and GPX first.',5000,true);
+  if(!R.hasTime)return say('This GPX has no sufficiently complete timestamps. Chapter-time synchronization needs real GPX timestamps.',7000,true);
+  const raw=$('chapterText').value.split(/\r?\n/).map(line=>{
+    const m=line.trim().match(/^((?:\d+:)?\d{1,2}:\d{2})\s*(?:[|–—-]\s*|\s+)(.+)$/);
+    if(!m)return null;const t=parseChapterStamp(m[1]);return t==null?null:{videoT:t,label:m[2].trim()};
+  }).filter(Boolean);
+  if(raw.length<2)return say('Paste at least two timestamped chapter landmarks.',6000,true);
+  const matches=[];
+  for(const c of raw){
+    const w=chapterWaypointMatch(c.label,R.waypoints||[]);
+    if(!w)continue;
+    if(w.nearestM>180)continue;
+    if(matches.some(x=>Math.abs(x.d-w.d)<25))continue;
+    matches.push({videoT:c.videoT,label:c.label,waypoint:w.name,d:w.d,gpxT:w.t,nearestM:w.nearestM});
+  }
+  matches.sort((a,b)=>a.d-b.d);
+  const report=$('chapterAlignmentReport');
+  if(matches.length<2){
+    report.textContent=`Only ${matches.length} chapter landmark(s) matched to named GPX waypoints. Add more recognizable chapter names or GPX waypoints; no alignment was changed.`;
+    return say('Not enough reliable chapter-to-GPX waypoint matches.',6000,true);
+  }
+  // Each matched landmark independently estimates the video intro:
+  // video chapter time minus elapsed GPX recording time at that waypoint.
+  // The median is robust to a few chapter descriptions that do not identify
+  // the exact GPX point. The finish is retained as a separate endpoint check,
+  // not allowed to dominate the intro estimate.
+  const offsets=matches.map(m=>m.videoT-m.gpxT).sort((a,b)=>a-b);
+  const startVideoT=offsets.length%2?offsets[(offsets.length-1)/2]:(offsets[offsets.length/2-1]+offsets[offsets.length/2])/2;
+  const duration=V.duration();
+  if(!(Number.isFinite(duration)&&duration>0))return say('Wait for the YouTube video duration to load before auto-aligning.',6000,true);
+  if(startVideoT<0||startVideoT>=matches[0].videoT+60){
+    report.textContent=`The landmark offsets predict a route start at ${fmtTime(startVideoT)}, which is not a valid intro position. No alignment was changed.`;
+    return say('Could not confidently extrapolate the video start from these anchors.',7000,true);
+  }
+  // Build a piecewise mapping using every ordered landmark. Local changes in
+  // offset are preserved, so edits/cuts do not force one global linear rate.
+  const candidates=[{t:startVideoT,d:0,kind:'inferred start'},...matches.map(m=>({t:m.videoT,d:m.d,kind:m.waypoint})),{t:duration,d:R.total,kind:'GPX/video finish'}]
+    .sort((a,b)=>a.t-b.t);
+  const points=[];
+  for(const p of candidates){
+    const prev=points[points.length-1];
+    if(prev&&(!(p.t>prev.t+1)||!(p.d>prev.d+5)))continue;
+    points.push({t:p.t,d:p.d,kind:p.kind});
+  }
+  if(points.length<3||points[0].d!==0||points[points.length-1].d<R.total-1){
+    report.textContent='The matched anchors could not form a complete monotonic start-to-finish mapping. Existing alignment was left untouched.';
+    return say('Chapter anchors conflict; no alignment was applied.',6500,true);
+  }
+  const residuals=matches.map(m=>m.videoT-m.gpxT-startVideoT);
+  const absResiduals=residuals.map(Math.abs).sort((a,b)=>a-b);
+  const medianResidual=absResiduals[Math.floor(absResiduals.length/2)]||0;
+  const offsetRange=offsets[offsets.length-1]-offsets[0];
+  const finishOffset=duration-R.T[R.T.length-1];
+  const confidence=offsetRange<=90?'reasonably consistent':offsetRange<=240?'mixed; local edits or imprecise landmarks likely':'low; landmark timings disagree substantially';
+  cfg.starts[videoId]=0;
+  cfg.alignments||={};cfg.alignments[videoId]={points:points.map(p=>({t:p.t,d:p.d})),source:'chapter-gpx-time',createdAt:Date.now(),chapterAnchors:matches};
+  saveCfg();renderAlignmentUi();if(ride.running)rebase('Automatic chapter/GPX time alignment');
+  const list=matches.map(m=>`${fmtTime(m.videoT)} ${m.label} → GPX ${fmtTime(m.gpxT)} (${(m.d/1000).toFixed(2)} km, waypoint ${m.nearestM.toFixed(0)} m away)`).join('\n');
+  report.textContent=`Applied ${matches.length} timestamped GPX waypoint anchors. Estimated video intro: ${fmtTime(startVideoT)} (median of independent landmark offsets). Offset spread: ${fmtTime(offsetRange)}; ${confidence}. Video-end vs GPX-end offset: ${fmtTime(finishOffset)}. The finish is used as the final route anchor, not as the sole start calculation.\n\n${list}\n\n${Math.abs(finishOffset-startVideoT)>90?'WARNING: the end-duration estimate disagrees with the landmark-derived intro. This may indicate cuts, unrepresented stops, or a mismatched landmark.':'The finish-duration check broadly agrees with the landmark-derived intro.'}`;
+  log(`Chapter auto-alignment: ${matches.length} waypoint anchors, intro ${fmtTime(startVideoT)}, offset spread ${fmtTime(offsetRange)}, finish offset ${fmtTime(finishOffset)}.`);
+  say(`Automatic alignment applied. Estimated intro ${fmtTime(startVideoT)}.`,6000,offsetRange>90||Math.abs(finishOffset-startVideoT)>90);
+}
+
 $('btnAnalyzeGpx').onclick = analyzeLoadedGpx;
+$('btnAutoAlignChapters').onclick = autoAlignFromChapters;
 $('btnFitRoute').onclick = fitRouteToVideo;
 $('btnClearAlignment').onclick = clearRouteAlignment;
 $('btnAddSyncPoint').onclick = addRouteSyncPoint;
