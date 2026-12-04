@@ -372,7 +372,7 @@ body.rfs #profile{cursor:crosshair}
         <div class="field"><label for="strength">Grade strength (%)</label><input type="number" id="strength" step="5" min="0" max="200">
           <p class="hint">Scales every grade before it goes to QZ. QZ’s own resistance offset and gain still apply on top.</p></div>
         <div class="field"><label for="smooth">Grade smoothing</label>
-          <select id="smooth"><option value="20">Responsive (20 m)</option><option value="40">Balanced (40 m)</option><option value="80">Smooth (80 m)</option></select></div>
+          <select id="smooth"><option value="5">Race (5 m)</option><option value="20">Responsive (20 m)</option><option value="40">Balanced (40 m)</option><option value="80">Smooth (80 m)</option></select></div>
         <label class="check"><input type="checkbox" id="pauseStopped"> Pause the video when I stop pedaling</label>
         <div class="field"><label for="testSpeed">Test speed without QZ (km/h)</label><input type="range" id="testSpeed" min="0" max="60" step="1" value="0">
           <p class="hint">Only used while QZ isn’t connected. Lets you check the video speed-up and slow-down at your desk.</p></div>
@@ -1303,18 +1303,31 @@ function catalogSeasonLabel(value) {
   const date = new Date(value);
   return season[0].toUpperCase() + season.slice(1) + ' · ' + date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
+function catalogNormalizeSearch(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    // Treat emoji, punctuation, symbols and separators as word boundaries.
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
 function catalogApplyFilters() {
   const host = $('catalogList'); if (!host) return;
-  const q = ($('catalogSearch')?.value || '').trim().toLocaleLowerCase();
+  const q = catalogNormalizeSearch($('catalogSearch')?.value || '');
+  const queryTerms = q ? q.split(' ').filter(Boolean) : [];
   const difficulty = $('catalogDifficultyFilter')?.value || 'all';
   const season = $('catalogSeasonFilter')?.value || 'all';
   const sort = $('catalogSort')?.value || 'added-desc';
   const cards = [...host.querySelectorAll('.catalogRide')];
   const matches = cards.filter(card => {
-    const text = (card.dataset.title || '') + ' ' + (card.dataset.channel || '');
+    const text = catalogNormalizeSearch((card.dataset.title || '') + ' ' + (card.dataset.channel || ''));
     const score = Number(card.dataset.score || 0);
     const category = score ? (score <= 2 ? 'easy' : score === 3 ? 'medium' : 'hard') : 'pending';
-    return (!q || text.includes(q)) && (difficulty === 'all' || category === difficulty) && (season === 'all' || (card.dataset.season || 'unknown') === season);
+    // Every search term must match somewhere in the title or channel; leading emojis/symbols no longer interfere.
+    const textMatches = queryTerms.every(term => text.includes(term));
+    return textMatches && (difficulty === 'all' || category === difficulty) && (season === 'all' || (card.dataset.season || 'unknown') === season);
   });
   const dateValue = card => Date.parse(card.dataset.created || '') || 0;
   matches.sort((a,b) => {
