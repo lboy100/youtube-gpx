@@ -94,7 +94,12 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 .readinessBadge.easy{background:#1d5638;color:#a8f0c2}
 .readinessBadge.medium{background:#66501b;color:#ffe08a}
 .readinessBadge.hard{background:#682d2d;color:#ffb0a7}
-.readinessStars{font:700 17px/1 system-ui,sans-serif;letter-spacing:1px}@media(max-width:520px){.profileGrid{grid-template-columns:1fr 1fr}.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
+.readinessStars{font:700 17px/1 system-ui,sans-serif;letter-spacing:1px}
+.rideBriefing{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:10px;display:grid;gap:6px}
+.rideBriefingTitle{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--muted)}
+.rideBriefing p{margin:0;font-size:13px;line-height:1.5;color:var(--text)}
+.rideBriefing p+p{color:var(--muted)}
+@media(max-width:520px){.profileGrid{grid-template-columns:1fr 1fr}.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
 
 @media (min-width:760px) and (orientation:landscape){
   .app{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start}
@@ -240,6 +245,11 @@ body.rfs #profile{cursor:crosshair}
           <div class="readinessBadge easy" id="routeScoreBadge">
             <span id="routeScore">EASY</span>
             <span class="readinessStars" id="routeScoreStars" aria-label="1 out of 5 stars">★☆☆☆☆</span>
+          </div>
+          <div class="rideBriefing" id="rideBriefing" aria-live="polite">
+            <div class="rideBriefingTitle">YOUR RIDE BRIEFING</div>
+            <p id="rideExpectation"></p>
+            <p id="rideGamePlan"></p>
           </div>
         </div>
         <div class="field">
@@ -1211,6 +1221,31 @@ function updateRouteReadiness(){
   $('routeScoreBadge').className='readinessBadge '+category;
   $('routeScoreStars').textContent='★'.repeat(score)+'☆'.repeat(5-score);
   $('routeScoreStars').setAttribute('aria-label',score+' out of 5 stars');
+
+  // Turn the same route/profile inputs used by the rating into a short, practical ride briefing.
+  const distanceText=km.toFixed(1)+' km';
+  const climbText=R.hasEle?Math.round(ascent)+' m of climbing':'unknown elevation gain';
+  const steepText=R.hasEle?Math.round(steep)+' km of steeper riding':'unavailable gradient data';
+  const wkgText=wkg?wkg.toFixed(2)+' W/kg':'';
+  let expectation='';
+  if(score===1) expectation='A relaxed outing: '+distanceText+' with '+climbText+'. This should feel manageable at a conversational pace.';
+  else if(score===2) expectation='A fairly approachable ride: '+distanceText+' and '+climbText+'. Expect some effort, but there should be room to ride comfortably.';
+  else if(score===3) expectation='A solid challenge: '+distanceText+' with '+climbText+'. The climbing and harder ramps will ask you to manage your effort rather than go all-out early.';
+  else if(score===4) expectation='A demanding ride: '+distanceText+' and '+climbText+'. Expect sustained work, with the steeper parts likely to make this feel noticeably harder.';
+  else expectation='A big ride: '+distanceText+' with '+climbText+'. Treat it as an endurance challenge and be deliberate about pacing, fuel and recovery.';
+  if(R.hasEle) expectation+=' The route includes about '+steepText+' at 6% grade or more'+(maxGrade>0?', with a maximum sampled grade of '+maxGrade.toFixed(1)+'%':'')+'.';
+  else expectation+=' Elevation data is missing, so climbs and steep ramps may not be fully reflected in this rating.';
+  if(wkgText) expectation+=' Your current profile contributes '+wkgText+' to the personalized estimate.';
+  else expectation+=' Add your FTP and rider weight to personalize the estimate against your fitness.';
+
+  let gamePlan='';
+  if(score<=2) gamePlan='Game plan: keep it smooth, enjoy the route and use the easier sections to find a comfortable rhythm. No need to chase every rise.';
+  else if(score===3) gamePlan='Game plan: start conservatively, settle into a steady effort and avoid surging over the first climbs. Save a little for the final third.';
+  else if(score===4) gamePlan='Game plan: pace the climbs instead of attacking them. Shift early, keep your cadence comfortable and ease off before your effort spikes.';
+  else gamePlan='Game plan: ride this like an endurance mission. Keep the opening effort controlled, fuel and hydrate regularly, and break the route into smaller milestones.';
+  if(R.hasEle&&maxGrade>=8) gamePlan+=' There are steep ramps, so choose your gearing before the gradient bites.';
+  $('rideExpectation').textContent=expectation;
+  $('rideGamePlan').textContent=gamePlan;
 }
 function icuZoneWatts(raw,ftp){
   if(!Array.isArray(raw))return [];
