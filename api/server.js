@@ -9,11 +9,15 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 const required = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'YOUTUBE_API_KEY'];
 for (const key of required) if (!process.env[key]) console.warn(`Missing environment variable: ${key}`);
 const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024 });
-await app.register(cors, { origin: (origin, cb) => {
-  const allowed = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
-  if (!origin || allowed.includes(origin)) return cb(null, true);
-  cb(new Error('Origin not allowed'), false);
-}, credentials: false });
+await app.register(cors, {
+  origin: (origin, cb) => {
+    const allowed = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
+    if (!origin || allowed.includes(origin)) return cb(null, true);
+    cb(new Error('Origin not allowed'), false);
+  },
+  credentials: false,
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+});
 await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 1, fields: 12 } });
 await app.register(rateLimit, { max: 60, timeWindow: '1 minute' });
 
