@@ -368,18 +368,9 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
           <div class="row"><button class="btn small primary" id="btnAnalyzeGpx">Analyze GPX timing</button></div>
           <div class="field">
             <label for="chapterText">Video chapters / landmark timestamps</label>
-            <textarea id="chapterText" rows="9" style="width:100%;padding:10px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;color:var(--text);font:13px/1.5 system-ui">00:00 Start of the Coastal Ride
-01:41 The Pomer-Premantura Bridge Over the Water
-04:40 The Quiet Village of Pomer
-06:02 Church of St. Foška
-28:48 Discovering an Abandoned Shooting Range
-37:44 Entering the Epic Cave Romanae (Roman Quarry)
-44:18 Pješčana Uvala (Sandy Cove)
-51:47 Spectacular View of Kaštanjež Bay
-58:18 Boats at Kaštanjež Harbor
-59:25 Historic Fishing Village of Banjole
-1:13:59 Riding the Brand New Red Bike Path</textarea>
-            <p class="hint">Paste chapter lines as mm:ss or hh:mm:ss followed by the landmark name. Ridesync matches them to named GPX waypoints and uses the GPX timestamps to calculate the video-to-route timeline.</p>
+            <textarea id="chapterText" rows="6" placeholder="Chapters will be retrieved from the loaded video's description. You can paste them here manually if automatic retrieval is unavailable." style="width:100%;padding:10px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;color:var(--text);font:13px/1.5 system-ui"></textarea>
+            <div class="row"><button class="btn small" id="btnFetchChapters">Fetch chapters for this video</button><span class="hint" id="chapterFetchStatus">No chapters loaded for this video.</span></div>
+            <p class="hint">Chapters are fetched per video from its YouTube description. You can edit the extracted list before matching it to the loaded GPX.</p>
           </div>
           <div class="row"><button class="btn small primary" id="btnAutoAlignChapters">Auto-align from chapters</button></div>
           <div id="chapterAlignmentReport" class="syncAnalysis hint" aria-live="polite">Chapter-based synchronization has not been run.</div>
@@ -757,9 +748,12 @@ function makePlayer() {
 function loadVideo() {
   const id = parseVideoId($('yturl').value);
   if (!id) return say('Paste a full YouTube link, for example https://www.youtube.com/watch?v=…', 8000, true);
+  const changed = videoId !== id;
   videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); $('s0val').textContent = fmtTime(s0()); loadLoop(); renderAlignmentUi();
+  if (changed) { $('chapterText').value = ''; $('chapterFetchStatus').textContent = 'Fetching chapters for this video…'; }
   log('Video: ' + id);
   if (ytReady) makePlayer(); else say('Loading the YouTube player…', 4000);
+  if (changed) fetchVideoChapters(id);
 }
 let weResumed = false, snapped = false, curRateLog = 1;
 function onYtState() {
@@ -2024,29 +2018,60 @@ function normPlace(s){
   return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[–—-]/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 }
 function chapterWaypointMatch(label,waypoints){
-  const q=normPlace(label);
-  const rules=[
-    [/bridge|premantura/,/pomer.*bridge|bridge/],
-    [/roman|romanae|quarry|cave/,/cave romanae|roman quarr/],
-    [/kastanjez|kastanje|viewpoint|spectacular view/,/view of kastanjez/],
-    [/harbor|harbour|port/,/kastanjez harbor/],
-    [/bike path|bike road|red path/,/new bike road/]
-  ];
-  for(const [trigger,target] of rules){
-    if(trigger.test(q)){
-      const w=waypoints.find(x=>target.test(normPlace(x.name)));
-      if(w)return w;
-    }
-  }
+  const stop=new Set(['the','and','with','from','into','over','under','near','view','views','village','historic','beautiful','spectacular','discovering','entering','riding','along','route','ride','bike','road','path','coastal','start','finish','at','of','a','an','to']);
+  const tokens=normPlace(label).split(' ').filter(t=>t.length>2&&!stop.has(t));
+  if(!tokens.length)return null;
   let best=null,bestScore=0;
-  const tokens=q.split(' ').filter(x=>x.length>3);
   for(const w of waypoints){
-    const wn=normPlace(w.name),hits=tokens.filter(t=>wn.includes(t)).length;
-    const score=tokens.length?hits/tokens.length:0;
+    const wn=normPlace(w.name), wt=wn.split(' ').filter(t=>t.length>2);
+    if(!wt.length)continue;
+    const hits=tokens.filter(t=>wt.some(x=>x===t||x.includes(t)||t.includes(x))).length;
+    const precision=hits/tokens.length, recall=hits/wt.length;
+    const score=precision*0.65+recall*0.35;
     if(score>bestScore){bestScore=score;best=w;}
   }
-  return bestScore>=0.5?best:null;
+  return bestScore>=0.42?best:null;
 }
+function extractYoutubeChapters(description){
+  const lines=String(description||'').replace(/\r/g,'').split('\n');
+  const found=[];
+  for(const line of lines){
+    const m=line.trim().match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s*(?:[-–—|:]\s*)?(.{2,})$/);
+    if(!m)continue;
+    const t=parseChapterStamp(m[1]);
+    if(t==null)continue;
+    const label=m[2].trim().replace(/^[-–—|:]\s*/, '');
+    if(!label||found.some(x=>x.videoT===t))continue;
+    found.push({videoT:t,label});
+  }
+  return found.sort((a,b)=>a.videoT-b.videoT);
+}
+async function fetchVideoChapters(expectedId=videoId){
+  if(!expectedId)return;
+  const status=$('chapterFetchStatus');
+  status.textContent='Retrieving this video’s description…';
+  try{
+    // Reuse the existing authenticated video-inspection API; no video-specific data is embedded in the frontend.
+    const data=await catalogRequest('/api/youtube/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:'https://www.youtube.com/watch?v='+expectedId})});
+    if(videoId!==expectedId)return;
+    const description=data.description||data.video?.description||data.snippet?.description||data.raw_description||'';
+    const chapters=extractYoutubeChapters(description);
+    if(chapters.length){
+      $('chapterText').value=chapters.map(c=>`${fmtChapterStamp(c.videoT)} ${c.label}`).join('\n');
+      status.textContent=`Loaded ${chapters.length} chapters from this video’s description.`;
+      log(`Retrieved ${chapters.length} YouTube chapters for ${expectedId}.`);
+    }else{
+      status.textContent=description?'No timestamped chapters found in this video’s description.':'The inspection API did not return the video description. Paste chapter lines manually if available.';
+    }
+  }catch(e){
+    if(videoId===expectedId)status.textContent=e.message.includes('Sign in')?'Sign in to your Catalog to retrieve chapters automatically. You can also paste them manually.':'Could not retrieve chapters: '+e.message;
+  }
+}
+function fmtChapterStamp(seconds){
+  const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),s=seconds%60;
+  return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
 function autoAlignFromChapters(){
   if(!R||!videoId)return say('Load the video and GPX first.',5000,true);
   if(!R.hasTime)return say('This GPX has no sufficiently complete timestamps. Chapter-time synchronization needs real GPX timestamps.',7000,true);
@@ -2113,6 +2138,7 @@ function autoAlignFromChapters(){
 
 $('btnAnalyzeGpx').onclick = analyzeLoadedGpx;
 $('btnAutoAlignChapters').onclick = autoAlignFromChapters;
+$('btnFetchChapters').onclick = () => fetchVideoChapters(videoId);
 $('btnFitRoute').onclick = fitRouteToVideo;
 $('btnClearAlignment').onclick = clearRouteAlignment;
 $('btnAddSyncPoint').onclick = addRouteSyncPoint;
