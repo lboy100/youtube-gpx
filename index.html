@@ -341,6 +341,21 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
           <button class="btn small" id="btnMove" style="justify-self:start">Rider starts moving here</button>
           <p class="hint">If the rider is already moving when the GPX begins, leave this at 0:00. If the video has an intro, scrub to the moment the rider sets off and press the button.</p>
         </div>
+
+        <div class="field" id="routeAlignmentPanel">
+          <span class="lab">Route alignment</span>
+          <p class="hint">Fit a selected section of the GPX to the video. The route coordinates stay intact; only the video-to-distance mapping changes.</p>
+          <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap">
+            <label style="flex:1;min-width:110px">GPX start (km)<input id="alignStartKm" type="number" min="0" step="0.1" value="0"></label>
+            <label style="flex:1;min-width:110px">GPX finish (km)<input id="alignEndKm" type="number" min="0" step="0.1" value="0"></label>
+          </div>
+          <div class="row" style="flex-wrap:wrap"><button class="btn small" id="btnFitRoute">Fit route to video</button><button class="btn small" id="btnClearAlignment">Clear alignment</button></div>
+          <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap">
+            <label style="flex:1;min-width:120px">Sync point GPX position (km)<input id="alignPointKm" type="number" min="0" step="0.1" value="0"></label>
+            <button class="btn small" id="btnAddSyncPoint">Add point at current video time</button>
+          </div>
+          <p class="hint" id="alignSummary">Load a video and GPX to configure alignment.</p><div id="alignPoints" class="hint"></div>
+        </div>
         <div class="field">
           <div class="row">
             <button class="btn" id="btnDemo">Try a demo ride</button>
@@ -499,7 +514,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const fmtTime = s => { const sg = s < 0 ? '−' : ''; s = Math.abs(s); const m = Math.floor(s / 60); return sg + m + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
 
 /* ---------- settings ---------- */
-const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {}, loops: {}, lapTarget: 0, icuId: '', icuKey: '', icuAuto: false, icuVirtual: true, icuMap: true, demoSync: false, hudEnabled: true, hudSpeedOn: true, hudPowerOn: true, hudHrOn: true, hudCadOn: true, hudMapOn: true, hudReadoutsOn: true, hudX: 12, hudY: 12 };
+const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {}, loops: {}, lapTarget: 0, icuId: '', icuKey: '', icuAuto: false, icuVirtual: true, icuMap: true, demoSync: false, hudEnabled: true, hudSpeedOn: true, hudPowerOn: true, hudHrOn: true, hudCadOn: true, hudMapOn: true, hudReadoutsOn: true, hudX: 12, hudY: 12, alignments: {} };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('ridesync') || '{}')); } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('ridesync', JSON.stringify(cfg)); } catch (e) {} };
 
@@ -585,20 +600,45 @@ function posAt(d) {
   const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0;
   return [R.LAT[i - 1] + (R.LAT[i] - R.LAT[i - 1]) * f, R.LON[i - 1] + (R.LON[i] - R.LON[i - 1]) * f];
 }
+function activeAlignment() {
+  const a = videoId && cfg.alignments && cfg.alignments[videoId];
+  if (!a || !Array.isArray(a.points) || a.points.length < 2 || !R) return null;
+  const p = a.points;
+  if (p.some((x, i) => !Number.isFinite(x.t) || !Number.isFinite(x.d) || x.d < 0 || x.d > R.total || (i && (x.t <= p[i-1].t || x.d <= p[i-1].d)))) return null;
+  return a;
+}
 function distAtTime(t) {
+  const a = activeAlignment();
+  if (a) {
+    const p = a.points;
+    if (t <= p[0].t) return p[0].d;
+    if (t >= p[p.length - 1].t) return p[p.length - 1].d;
+    let i = 1; while (i < p.length && p[i].t < t) i++;
+    const x = p[i - 1], y = p[i], f = y.t > x.t ? (t - x.t) / (y.t - x.t) : 0;
+    return x.d + (y.d - x.d) * f;
+  }
   const T = R.T, D = R.D;
   if (t <= T[0]) return D[0]; if (t >= T[T.length - 1]) return R.total;
   const i = bs(T, t), t0 = T[i - 1], t1 = T[i], f = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
   return D[i - 1] + (D[i] - D[i - 1]) * f;
 }
 function timeAtDist(d) {
+  const a = activeAlignment();
+  if (a) {
+    const p = a.points;
+    if (d <= p[0].d) return p[0].t;
+    if (d >= p[p.length - 1].d) return p[p.length - 1].t;
+    let i = 1; while (i < p.length && p[i].d < d) i++;
+    const x = p[i - 1], y = p[i], f = y.d > x.d ? (d - x.d) / (y.d - x.d) : 0;
+    return x.t + (y.t - x.t) * f;
+  }
   const D = R.D, T = R.T;
   if (d <= 0) return T[0]; if (d >= R.total) return T[T.length - 1];
   const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0;
   return T[i - 1] + (T[i] - T[i - 1]) * f;
 }
 function riderKmh(tg) {
-  const end = R.T[R.T.length - 1], a = Math.max(0, tg - 6), b = Math.min(end, tg + 6);
+  const al = activeAlignment(), end = al ? al.points[al.points.length - 1].t : R.T[R.T.length - 1], start = al ? al.points[0].t : R.T[0], a = Math.max(start, tg - 6), b = Math.min(end, tg + 6);
   if (b - a < 2) return 0;
   return (distAtTime(b) - distAtTime(a)) / (b - a) * 3.6;
 }
@@ -630,7 +670,7 @@ function makePlayer() {
 function loadVideo() {
   const id = parseVideoId($('yturl').value);
   if (!id) return say('Paste a full YouTube link, for example https://www.youtube.com/watch?v=…', 8000, true);
-  videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); $('s0val').textContent = fmtTime(s0()); loadLoop();
+  videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); $('s0val').textContent = fmtTime(s0()); loadLoop(); renderAlignmentUi();
   log('Video: ' + id);
   if (ytReady) makePlayer(); else say('Loading the YouTube player…', 4000);
 }
@@ -749,6 +789,7 @@ async function connectQz(all) {
     await attach(dev); log('Connected to ' + (dev.name || 'device') + '.'); say('QZ connected.', 3000); setQzUi('QZ connected', true);
   } catch (err) {
     qz.connected = false; setupHud();
+renderAlignmentUi();
 setQzUi('Connect QZ', false);
     if (err.name === 'NotFoundError' && /service|characteristic/i.test(err.message)) say('That device doesn’t offer the Bluetooth fitness-machine service. In QZ, turn on the virtual bike and try again.', 12000, true);
     else if (err.name === 'NotFoundError') say('No device chosen. If QZ didn’t appear, use “Show all devices” under Ride setup.', 10000, true);
@@ -1798,10 +1839,57 @@ $('gpxfile').addEventListener('change', async e => {
     R = parseGpx(await f.text()); buildGrid(); updateRouteReadiness();
     const km = (R.total / 1000).toFixed(1);
     $('gpxInfo').textContent = km + ' km' + (R.hasEle ? ', ' + Math.round(R.ascent) + ' m climbing' : ', no elevation data') + (R.hasTime ? ', with timestamps.' : ', no timestamps (route is spread evenly over the video).');
-    log('Route loaded: ' + f.name + ' (' + km + ' km, timestamps ' + (R.hasTime ? 'yes' : 'no') + ', elevation ' + (R.hasEle ? 'yes' : 'no') + ').');
+    log('Route loaded: ' + f.name + ' (' + km + ' km, timestamps ' + (R.hasTime ? 'yes' : 'no') + ', elevation ' + (R.hasEle ? 'yes' : 'no') + ').'); renderAlignmentUi();
     say('Route loaded.', 3000);
-  } catch (err) { R = null; updateRouteReadiness(); $('gpxInfo').textContent = err.message; say(err.message, 8000, true); }
+  } catch (err) { R = null; updateRouteReadiness(); $('gpxInfo').textContent = err.message; renderAlignmentUi(); say(err.message, 8000, true); }
 });
+
+function renderAlignmentUi() {
+  if (!$('alignStartKm')) return;
+  const totalKm = R ? R.total / 1000 : 0, a = activeAlignment();
+  $('alignStartKm').max = totalKm.toFixed(2); $('alignEndKm').max = totalKm.toFixed(2); $('alignPointKm').max = totalKm.toFixed(2);
+  if (a) {
+    $('alignStartKm').value = (a.points[0].d / 1000).toFixed(2);
+    $('alignEndKm').value = (a.points[a.points.length - 1].d / 1000).toFixed(2);
+    $('alignSummary').textContent = `Aligned ${(a.points[0].d/1000).toFixed(2)}–${(a.points[a.points.length-1].d/1000).toFixed(2)} km across ${(a.points[a.points.length-1].t/60).toFixed(1)} min.`;
+    $('alignPoints').textContent = a.points.length > 2 ? a.points.slice(1,-1).map((p,i)=>`Point ${i+1}: ${(p.t/60).toFixed(1)} min → ${(p.d/1000).toFixed(2)} km`).join(' · ') : 'No intermediate sync points.';
+  } else {
+    $('alignStartKm').value = '0'; $('alignEndKm').value = totalKm.toFixed(2);
+    $('alignSummary').textContent = R && videoId ? 'Not aligned. Fit the selected GPX section to the video duration.' : 'Load a video and GPX to configure alignment.';
+    $('alignPoints').textContent = '';
+  }
+}
+function fitRouteToVideo() {
+  if (!R || !videoId) return say('Load a video and GPX first.', 5000, true);
+  const dur = V.duration(), duration = Number.isFinite(dur) && dur > 0 ? dur - off() : 0;
+  if (!(duration > 1)) return say('Video duration is not available yet. Wait for the video to finish loading.', 6000, true);
+  const start = Number($('alignStartKm').value) * 1000, end = Number($('alignEndKm').value) * 1000;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > R.total || end - start < 50) return say('Choose a valid GPX start and finish at least 50 metres apart.', 6000, true);
+  cfg.alignments ||= {}; cfg.alignments[videoId] = { points: [{t:0,d:start},{t:duration,d:end}] };
+  saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route fitted to video');
+  say(`Aligned ${(start/1000).toFixed(2)}–${(end/1000).toFixed(2)} km to the video.`, 5000);
+}
+function clearRouteAlignment() {
+  if (videoId && cfg.alignments) delete cfg.alignments[videoId];
+  saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route alignment cleared');
+  say('Route alignment cleared; original GPX timing restored.', 5000);
+}
+function addRouteSyncPoint() {
+  if (!R || !videoId || !(virtual || realReady())) return say('Load the video and GPX first.', 5000, true);
+  const a = activeAlignment(); if (!a) return say('Fit the route to the video first.', 5000, true);
+  const t = V.time() - off(), d = Number($('alignPointKm').value) * 1000, p = a.points, first = p[0], last = p[p.length-1];
+  if (!Number.isFinite(d) || d <= first.d || d >= last.d) return say('Choose a GPX position between the selected start and finish.', 5000, true);
+  if (t <= first.t + 1 || t >= last.t - 1) return say('Move the video to an intermediate point, not the beginning or end.', 5000, true);
+  if (p.some(x => Math.abs(x.t-t)<2 || Math.abs(x.d-d)<10)) return say('There is already a sync point too close to that position.', 5000, true);
+  p.push({t,d}); p.sort((x,y)=>x.t-y.t);
+  if (p.some((x,i)=>i && x.d<=p[i-1].d)) { p.splice(p.findIndex(x=>x.t===t),1); return say('Sync points must move forward through both the video and GPX route.',6000,true); }
+  saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route sync point added');
+  say(`Sync point added at ${fmtTime(t+off())} → ${(d/1000).toFixed(2)} km.`,5000);
+}
+$('btnFitRoute').onclick = fitRouteToVideo;
+$('btnClearAlignment').onclick = clearRouteAlignment;
+$('btnAddSyncPoint').onclick = addRouteSyncPoint;
+
 document.querySelectorAll('[data-s0]').forEach(b => b.onclick = () => setS0(s0() + (+b.dataset.s0)));
 function setS0(v) { if (!videoId) return say('Load the video first.', 4000, true); cfg.starts[videoId] = v; saveCfg(); $('s0val').textContent = fmtTime(v); if (ride.running) rebase('Route start changed'); }
 $('btnMove').onclick = () => { if (!R || !player) return say('Load the video and GPX first.', 4000, true); setS0(player.getCurrentTime() - R.tMove); };
@@ -1897,6 +1985,7 @@ try {
     } else clearSess();
   }
 } catch (e) { clearSess(); }
+renderAlignmentUi();
 setQzUi('Connect QZ', false);
 if (framed) { $('popout').hidden = false; $('popout').href = location.href; log('Page is inside a frame; Web Bluetooth will be blocked.'); }
 log('Ridesync ready.' + (navigator.bluetooth ? '' : ' Web Bluetooth is not available in this browser.'));
