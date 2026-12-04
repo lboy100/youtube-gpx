@@ -178,17 +178,6 @@ body.rfs #profile{cursor:crosshair}
 .hudControls{display:flex;gap:8px;flex-wrap:wrap}
 .hudSettings{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--panel)}
 .hudSettings .check{min-height:32px}
-textarea{font:inherit;color:inherit}
-.syncAnalysis{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:rgba(13,18,22,.28)}
-.syncAnalysis .syncHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;color:var(--text)}
-.syncAnalysis .syncGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
-.syncAnalysis .syncItem{display:flex;justify-content:space-between;gap:8px}
-.syncAnalysis .syncItem strong{color:var(--text);font-weight:600}
-.syncAnalysis .syncNote{color:var(--muted);font-size:12px;line-height:1.4}
-.syncBadge{display:inline-flex;padding:3px 7px;border-radius:999px;font-size:11px;font-weight:800;background:#1d5638;color:#a8f0c2}
-.syncBadge.warn{background:#66501b;color:#ffe08a}
-.syncBadge.bad{background:#682d2d;color:#ffb0a7}
-@media(max-width:520px){.syncAnalysis .syncGrid{grid-template-columns:1fr}}
 /* In immersive mode the HUD replaces the old dashboard, rather than stacking over it. */
 body.rfs .dash,body.rfs .second{display:none!important}
 body.rfs .telemetryHud{left:10px;right:10px;top:10px}
@@ -212,6 +201,15 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
  .hudGauge .gLabel{font-size:6px}
  .hudReadouts{display:none}
 }
+.chip{display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;border:1px solid var(--rule);background:var(--panel);font-size:13px;color:var(--muted)}
+.chip.high{border-color:var(--ok);color:var(--ok)}
+.chip.medium{border-color:var(--sign);color:var(--sign)}
+.chip.low{border-color:var(--bad);color:var(--bad)}
+.syncList{display:grid;gap:6px}
+.syncRow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;background:var(--panel);border-radius:10px;font-size:14px}
+.syncRow .btn{flex:none}
+.subdetails{border:0}
+.subdetails summary{font:600 15px system-ui,sans-serif;min-height:40px;padding:6px 0}
 </style>
 </head>
 <body>
@@ -236,8 +234,8 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
       <div class="m"><div class="v" id="iDist">0.00</div><div class="l">Distance (km)</div></div>
       <div class="m"><div class="v" id="iEle">–</div><div class="l">Elevation (m)</div></div>
       <div class="m"><div class="v" id="iGrade">–</div><div class="l">Grade (%)</div></div>
-      <div class="m"><div class="v" id="iTime">–</div><div class="l">Route time</div></div>
-      <div class="iBtns"><button class="btn small primary" id="btnJump">Jump video here</button><button class="btn small" id="btnLoopS">Set as loop start</button><button class="btn small" id="btnLoopE">Set as loop end</button><button class="btn small" id="btnClear">Close</button></div>
+      <div class="m"><div class="v" id="iTime">–</div><div class="l">Video time</div></div>
+      <div class="iBtns"><button class="btn small primary" id="btnJump">Jump video here</button><button class="btn small" id="btnSyncHere">Video shows this spot</button><button class="btn small" id="btnLoopS">Set as loop start</button><button class="btn small" id="btnLoopE">Set as loop end</button><button class="btn small" id="btnClear">Close</button></div>
     </div>
   </section>
 
@@ -340,8 +338,18 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
           </select>
           <p class="hint" id="modeHint"></p>
         </div>
-        <div class="field">
-          <span class="lab">Route starts at video time</span>
+        <div class="field" id="routeAlignmentPanel">
+          <div class="row" style="justify-content:space-between">
+            <span class="lab">Video and GPX sync</span>
+            <span class="chip" id="syncChip">Waiting for video and GPX</span>
+          </div>
+          <p class="hint" id="alignSummary">Load a video and its GPX file. Ridesync lines them up automatically.</p>
+          <div class="row" style="flex-wrap:wrap">
+            <button class="btn small" id="btnAutoSync">Auto-sync again</button>
+            <button class="btn small" id="btnClearAlignment">Clear sync</button>
+          </div>
+
+          <span class="lab" style="margin-top:6px">Route starts at video time</span>
           <div class="row">
             <span class="val" id="s0val">0:00.0</span>
             <button class="btn small" data-s0="-10">−10 s</button>
@@ -350,33 +358,33 @@ body.rfs .hudReadouts{grid-template-columns:repeat(2,minmax(70px,auto));max-widt
             <button class="btn small" data-s0="10">+10 s</button>
           </div>
           <button class="btn small" id="btnMove" style="justify-self:start">Rider starts moving here</button>
-          <p class="hint">If the rider is already moving when the GPX begins, leave this at 0:00. If the video has an intro, scrub to the moment the rider sets off and press the button.</p>
-        </div>
+          <p class="hint">Fine tuning: if the resistance changes before the hill appears in the picture, press +. If it changes after, press −.</p>
 
-        <div class="field" id="routeAlignmentPanel">
-          <span class="lab">Route alignment</span>
-          <p class="hint">Fit a selected section of the GPX to the video. The route coordinates stay intact; only the video-to-distance mapping changes.</p>
-          <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap">
-            <label style="flex:1;min-width:110px">GPX start (km)<input id="alignStartKm" type="number" min="0" step="0.1" value="0"></label>
-            <label style="flex:1;min-width:110px">GPX finish (km)<input id="alignEndKm" type="number" min="0" step="0.1" value="0"></label>
+          <div id="syncStopsBox" hidden>
+            <span class="lab">Stops found in the GPX</span>
+            <div id="syncStops" class="syncList" style="margin-top:6px"></div>
+            <p class="hint">If the camera was paused during a stop while the GPS kept running, cut that stop so the video and route stay together.</p>
           </div>
-          <div class="row" style="flex-wrap:wrap"><button class="btn small" id="btnFitRoute">Fit route to video</button><button class="btn small" id="btnClearAlignment">Clear alignment</button></div>
-          <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap">
-            <label style="flex:1;min-width:120px">Sync point GPX position (km)<input id="alignPointKm" type="number" min="0" step="0.1" value="0"></label>
-            <button class="btn small" id="btnAddSyncPoint">Add point at current video time</button>
-          </div>
-          <div class="row"><button class="btn small primary" id="btnAnalyzeGpx">Analyze GPX timing</button></div>
-          <div class="field">
-            <label for="chapterText">Video chapters / landmark timestamps</label>
-            <textarea id="chapterText" rows="6" placeholder="Chapters will be retrieved from the loaded video's description. You can paste them here manually if automatic retrieval is unavailable." style="width:100%;padding:10px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;color:var(--text);font:13px/1.5 system-ui"></textarea>
-            <div class="row"><button class="btn small" id="btnFetchChapters">Fetch chapters for this video</button><span class="hint" id="chapterFetchStatus">No chapters loaded for this video.</span></div>
-            <p class="hint">Chapters are fetched per video from its YouTube description. You can edit the extracted list before matching it to the loaded GPX.</p>
-          </div>
-          <div class="row"><button class="btn small primary" id="btnAutoAlignChapters">Auto-align from chapters</button></div>
-          <div id="chapterAlignmentReport" class="syncAnalysis hint" aria-live="polite">Chapter-based synchronization has not been run.</div>
-          <p class="hint" id="alignSummary">Load a video and GPX to configure alignment.</p>
-          <div id="gpxAnalysis" class="syncAnalysis hint" aria-live="polite">GPX timing diagnostics will appear here after analysis.</div>
-          <div id="alignPoints" class="hint"></div>
+
+          <span class="lab" style="margin-top:6px">Landmarks</span>
+          <div id="alignPoints" class="syncList"></div>
+          <p class="hint">To fix drift anywhere in the video: pause on a recognisable spot, touch the same spot on the elevation profile, then press “Video shows this spot”.</p>
+
+          <details class="subdetails">
+            <summary>Advanced: fit by distance</summary>
+            <div class="body" style="padding:0 0 8px">
+              <p class="hint">Stretch a chosen section of the GPX across the whole video. Timestamps inside the section are kept.</p>
+              <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap">
+                <label style="flex:1;min-width:110px">GPX start (km)<input id="alignStartKm" type="number" min="0" step="0.1" value="0"></label>
+                <label style="flex:1;min-width:110px">GPX finish (km)<input id="alignEndKm" type="number" min="0" step="0.1" value="0"></label>
+              </div>
+              <div class="row"><button class="btn small" id="btnFitRoute">Fit section to video</button></div>
+              <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap">
+                <label style="flex:1;min-width:120px">Landmark GPX position (km)<input id="alignPointKm" type="number" min="0" step="0.1" value="0"></label>
+                <button class="btn small" id="btnAddSyncPoint">Add at current video time</button>
+              </div>
+            </div>
+          </details>
         </div>
         <div class="field">
           <div class="row">
@@ -536,7 +544,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const fmtTime = s => { const sg = s < 0 ? '−' : ''; s = Math.abs(s); const m = Math.floor(s / 60); return sg + m + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
 
 /* ---------- settings ---------- */
-const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {}, loops: {}, lapTarget: 0, icuId: '', icuKey: '', icuAuto: false, icuVirtual: true, icuMap: true, demoSync: false, hudEnabled: true, hudSpeedOn: true, hudPowerOn: true, hudHrOn: true, hudCadOn: true, hudMapOn: true, hudReadoutsOn: true, hudX: 12, hudY: 12, alignments: {} };
+const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {}, loops: {}, lapTarget: 0, icuId: '', icuKey: '', icuAuto: false, icuVirtual: true, icuMap: true, demoSync: false, hudEnabled: true, hudSpeedOn: true, hudPowerOn: true, hudHrOn: true, hudCadOn: true, hudMapOn: true, hudReadoutsOn: true, hudX: 12, hudY: 12, alignments: {}, sync: {} };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('ridesync') || '{}')); } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('ridesync', JSON.stringify(cfg)); } catch (e) {} };
 
@@ -567,82 +575,33 @@ function parseGpx(text) {
     const lat = parseFloat(n.getAttribute('lat')), lon = parseFloat(n.getAttribute('lon'));
     if (!isFinite(lat) || !isFinite(lon)) continue;
     const e = n.getElementsByTagNameNS('*', 'ele')[0], t = n.getElementsByTagNameNS('*', 'time')[0];
-    const rawTime = t ? Date.parse(t.textContent) : NaN;
-    pts.push({ lat, lon, ele: e ? parseFloat(e.textContent) : NaN, t: Number.isFinite(rawTime) ? rawTime : NaN });
+    pts.push({ lat, lon, ele: e ? parseFloat(e.textContent) : NaN, t: t ? Date.parse(t.textContent) : NaN });
   }
   if (pts.length < 2) throw new Error('No track points found in that file.');
   const n = pts.length, D = new Float64Array(n), E = new Float64Array(n), T = new Float64Array(n), LAT = new Float64Array(n), LON = new Float64Array(n);
-  let timed = 0, lastE = NaN;
-  const timeIndexes=[];
-  for(let i=0;i<n;i++) if(Number.isFinite(pts[i].t)){timed++;timeIndexes.push(i);}
-  const timeCoverage=timed/n, hasTime=timeCoverage>=0.9, hasEle=pts.filter(p=>isFinite(p.ele)).length>=n*0.5;
-  for(let i=0;i<n;i++){
-    LAT[i]=pts[i].lat;LON[i]=pts[i].lon;
-    D[i]=i?D[i-1]+hav(pts[i-1],pts[i]):0;
-    if(Number.isFinite(pts[i].ele))lastE=pts[i].ele;
-    E[i]=Number.isFinite(lastE)?lastE:0;
+  let timed = 0, t0 = NaN, lastE = NaN;
+  for (const p of pts) if (isFinite(p.t)) { timed++; if (isNaN(t0)) t0 = p.t; }
+  const hasTime = timed >= n * 0.9;
+  const hasEle = pts.filter(p => isFinite(p.ele)).length >= n * 0.5;
+  for (let i = 0; i < n; i++) {
+    LAT[i] = pts[i].lat; LON[i] = pts[i].lon;
+    D[i] = i ? D[i - 1] + hav(pts[i - 1], pts[i]) : 0;
+    if (isFinite(pts[i].ele)) lastE = pts[i].ele;
+    E[i] = isFinite(lastE) ? lastE : 0;
+    const tt = hasTime && isFinite(pts[i].t) ? (pts[i].t - t0) / 1000 : (i ? T[i - 1] : 0);
+    T[i] = i ? Math.max(tt, T[i - 1]) : 0;
   }
-  let t0=NaN;
-  if(hasTime){
-    // Use real timestamps where present. Fill isolated missing values by distance interpolation,
-    // avoiding artificial zero-time plateaus caused by simply copying the previous timestamp.
-    for(const i of timeIndexes){if(!Number.isFinite(t0))t0=pts[i].t;}
-    const raw=new Float64Array(n);raw.fill(NaN);
-    for(const i of timeIndexes)raw[i]=(pts[i].t-t0)/1000;
-    const first=timeIndexes[0],last=timeIndexes[timeIndexes.length-1];
-    for(let i=0;i<first;i++)raw[i]=raw[first];
-    for(let z=0;z<timeIndexes.length-1;z++){
-      const a=timeIndexes[z],b=timeIndexes[z+1],ta=raw[a],tb=raw[b];
-      const spanD=D[b]-D[a];
-      for(let i=a+1;i<b;i++){
-        const f=spanD>0?(D[i]-D[a])/spanD:(i-a)/(b-a);
-        raw[i]=ta+(tb-ta)*f;
-      }
-    }
-    for(let i=last+1;i<n;i++)raw[i]=raw[last];
-    // Preserve monotonicity while allowing true long timestamp gaps to remain visible.
-    for(let i=0;i<n;i++)T[i]=i?Math.max(raw[i],T[i-1]):Math.max(0,raw[i]);
-  }else{
-    for(let i=0;i<n;i++)T[i]=0;
+  if (hasEle) { const first = pts.find(p => isFinite(p.ele)).ele; for (let i = 0; i < n && !isFinite(pts[i].ele); i++) E[i] = first; }
+  const stops = hasTime ? findStops(D, T, LAT, LON) : [];
+  if (stops.length) {
+    const frozen = new Uint8Array(n); for (const s of stops) for (let k = s.i0 + 1; k <= s.i1; k++) frozen[k] = 1;
+    let acc = 0; D[0] = 0; for (let k = 1; k < n; k++) { if (!frozen[k]) acc += hav(pts[k - 1], pts[k]); D[k] = acc; }
+    for (const s of stops) s.d = D[s.i0];
   }
-  if(hasEle){const firstEle=pts.find(p=>isFinite(p.ele)).ele;for(let i=0;i<n&&!isFinite(pts[i].ele);i++)E[i]=firstEle;}
-  const timing=hasTime?analyzeGpxTimingArrays(D,T,pts,timeCoverage):{
-    timeCoverage,hasTime:false,medianInterval:null,pauseCount:0,pauseSeconds:0,gapCount:0,gapSeconds:0,
-    stationaryCount:0,stationarySeconds:0,maxSpeed:null,implausibleCount:0,quality:'low',notes:['Insufficient timestamp coverage; distance-based timing will be required.']
-  };
-  const waypoints=[];
-  for(const w of [...doc.getElementsByTagNameNS('*','wpt')]){
-    const lat=parseFloat(w.getAttribute('lat')),lon=parseFloat(w.getAttribute('lon'));
-    if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
-    const name=w.getElementsByTagNameNS('*','name')[0]?.textContent?.trim()||'Unnamed waypoint';
-    let best=Infinity,bi=0;
-    for(let j=0;j<n;j++){const dd=hav({lat,lon},{lat:LAT[j],lon:LON[j]});if(dd<best){best=dd;bi=j;}}
-    waypoints.push({name,lat,lon,index:bi,nearestM:best,d:D[bi],t:T[bi]});
-  }
-  const r={D,E,T,LAT,LON,total:D[n-1],hasTime,hasEle,rideDate:hasTime&&Number.isFinite(t0)?new Date(t0).toISOString():'',synth:false,timeCoverage,timing,waypoints};
-  let i=0;while(i<n-1&&D[i]<8)i++;r.tMove=T[i];
+  const r = { D, E, T, LAT, LON, total: D[n - 1], hasTime, hasEle, rideDate: hasTime && isFinite(t0) ? new Date(t0).toISOString() : '', synth: false };
+  let i = 0; while (i < n - 1 && D[i] < 8) i++; r.tMove = T[i];
+  r.T0 = Float64Array.from(T); r.stops = stops;
   return r;
-}
-function analyzeGpxTimingArrays(D,T,pts,timeCoverage){
-  const intervals=[],speeds=[];let pauseCount=0,pauseSeconds=0,gapCount=0,gapSeconds=0,stationaryCount=0,stationarySeconds=0,implausibleCount=0;
-  for(let i=1;i<D.length;i++){
-    const dt=T[i]-T[i-1],dd=D[i]-D[i-1];
-    if(dt>0&&dt<3600)intervals.push(dt);
-    if(dt>=30&&dd<15){pauseCount++;pauseSeconds+=dt;}
-    else if(dt>=30&&dd>=15){gapCount++;gapSeconds+=dt;}
-    if(dt>=10&&dd/dt<0.25){stationaryCount++;stationarySeconds+=dt;}
-    if(dt>0){const v=dd/dt*3.6;if(v>90)implausibleCount++;else if(v>0)speeds.push(v);}
-  }
-  const sorted=intervals.slice().sort((a,b)=>a-b),medianInterval=sorted.length?sorted[Math.floor(sorted.length/2)]:null;
-  let maxSpeed=null;for(const v of speeds)if(maxSpeed===null||v>maxSpeed)maxSpeed=v;
-  const notes=[];
-  if(timeCoverage<0.99)notes.push('Some missing timestamps were interpolated between recorded points.');
-  if(pauseCount)notes.push(pauseCount+' long low-movement timestamp interval(s) may represent stops or recording pauses.');
-  if(gapCount)notes.push(gapCount+' long intervals with substantial distance movement may indicate recording gaps or sparse sampling.');
-  if(implausibleCount)notes.push(implausibleCount+' point-to-point speed spike(s) exceed 90 km/h; inspect for GPS jumps.');
-  if(!notes.length)notes.push('No major timestamp gaps or obvious speed spikes were detected. This does not prove that the video and GPX are the same recording.');
-  const quality=timeCoverage>=0.99&&implausibleCount===0&&gapCount===0?'high':timeCoverage>=0.9?'medium':'low';
-  return {timeCoverage,hasTime:true,medianInterval,pauseCount,pauseSeconds,gapCount,gapSeconds,stationaryCount,stationarySeconds,maxSpeed,implausibleCount,quality,notes};
 }
 function buildGrid() {
   const N = Math.max(2, Math.floor(R.total / STEP) + 1), raw = new Float64Array(N);
@@ -678,53 +637,213 @@ function posAt(d) {
   const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0;
   return [R.LAT[i - 1] + (R.LAT[i] - R.LAT[i - 1]) * f, R.LON[i - 1] + (R.LON[i] - R.LON[i - 1]) * f];
 }
-function activeAlignment() {
-  const a = videoId && cfg.alignments && cfg.alignments[videoId];
-  if (!a || !Array.isArray(a.points) || a.points.length < 2 || !R) return null;
-  const p = a.points;
-  if (p.some((x, i) => !Number.isFinite(x.t) || !Number.isFinite(x.d) || x.d < 0 || x.d > R.total || (i && (x.t <= p[i-1].t || x.d <= p[i-1].d)))) return null;
-  return a;
-}
-function distAtTime(t) {
-  const a = activeAlignment();
-  if (a) {
-    const p = a.points;
-    if (t <= p[0].t) return p[0].d;
-    if (t >= p[p.length - 1].t) return p[p.length - 1].d;
-    let i = 1; while (i < p.length && p[i].t < t) i++;
-    const x = p[i - 1], y = p[i], f = y.t > x.t ? (t - x.t) / (y.t - x.t) : 0;
-    return x.d + (y.d - x.d) * f;
+/* ---------- video <-> GPX sync engine ----------
+   Everything that turns video time into a route position (and back) goes through this block.
+   R.T0 : the GPX's own clock in seconds from its first point. Never edited.
+   R.T  : the effective clock, R.T0 with any stops you chose to cut removed.
+   SY   : the saved sync for this video and route:
+          anchors  [{ v: video seconds, r: GPX clock seconds }]  (one anchor = offset only, two or more = piecewise stretch)
+          collapse [point index of each stop that is cut from the timeline]
+          src      'auto' or 'manual',  conf  'high' | 'medium' | 'low' */
+const SYNC_KEEP = 1;
+let SY = null, SYeff = [], syncChecked = false;
+const syncActive = () => !!(R && !R.isDemo && videoId && !virtual);
+const syncFp = () => R ? R.D.length + ':' + Math.round(R.total) + (R.hasTime ? ':' + Math.round(R.T0[R.T0.length - 1]) : '') : '';
+
+function findStops(D, T, LAT, LON) {
+  const out = [], n = T.length, RADIUS = 12, MIN = 20, MOVING = 2.2;
+  const p = k => ({ lat: LAT[k], lon: LON[k] }), spd = k => hav(p(k - 1), p(k)) / Math.max(1, T[k] - T[k - 1]);
+  let i = 0;
+  while (i < n - 1) {
+    let j = i; const a0 = p(i);
+    while (j + 1 < n && hav(a0, p(j + 1)) <= RADIUS) j++;
+    let a = i, c = j;
+    while (a < c && spd(a + 1) > MOVING) a++;      // leading steps that are genuine riding, not standing still
+    while (c > a && spd(c) > MOVING) c--;          // trailing steps likewise
+    if (T[c] - T[a] >= MIN) { out.push({ i0: a, i1: c, t0: T[a], t1: T[c], dur: T[c] - T[a], d: D[a], edge: a === 0 ? 'start' : (c === n - 1 ? 'end' : '') }); i = c + 1; }
+    else i++;
   }
-  const T = R.T, D = R.D;
-  if (t <= T[0]) return D[0]; if (t >= T[T.length - 1]) return R.total;
-  const i = bs(T, t), t0 = T[i - 1], t1 = T[i], f = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
-  return D[i - 1] + (D[i] - D[i - 1]) * f;
+  return out;
 }
-function timeAtDist(d) {
-  const a = activeAlignment();
-  if (a) {
-    const p = a.points;
-    if (d <= p[0].d) return p[0].t;
-    if (d >= p[p.length - 1].d) return p[p.length - 1].t;
-    let i = 1; while (i < p.length && p[i].d < d) i++;
-    const x = p[i - 1], y = p[i], f = y.d > x.d ? (d - x.d) / (y.d - x.d) : 0;
-    return x.t + (y.t - x.t) * f;
-  }
-  const D = R.D, T = R.T;
-  if (d <= 0) return T[0]; if (d >= R.total) return T[T.length - 1];
-  const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0;
-  return T[i - 1] + (T[i] - T[i - 1]) * f;
+function ensureT0() { if (!R.T0) R.T0 = Float64Array.from(R.T); if (!R.stops) R.stops = []; }
+function effOf(t, cuts) { cuts = cuts || R.cuts || []; let x = t; for (const s of cuts) { if (t <= s.t0) break; x -= Math.min(t - s.t0, s.dur - SYNC_KEEP); } return x; }
+const cutList = collapse => (R.stops || []).filter(s => !s.edge && collapse.includes(s.i0));
+function rebuildClock() {
+  if (!R) return; ensureT0();
+  R.cuts = cutList(SY ? SY.collapse : []);
+  for (let i = 0; i < R.T0.length; i++) R.T[i] = effOf(R.T0[i], R.cuts);
 }
-function riderKmh(tg) {
-  const al = activeAlignment(), end = al ? al.points[al.points.length - 1].t : R.T[R.T.length - 1], start = al ? al.points[0].t : R.T[0], a = Math.max(start, tg - 6), b = Math.min(end, tg + 6);
+const recomputeEff = () => { SYeff = SY && R && R.T0 ? SY.anchors.map(a => ({ v: a.v, r: effOf(a.r) })) : []; };
+
+function rawClockAtDist(d) {
+  const D = R.D, T = R.T0; if (d <= 0) return T[0]; if (d >= R.total) return T[T.length - 1];
+  const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0; return T[i - 1] + (T[i] - T[i - 1]) * f;
+}
+function distAtRawClock(t) {
+  const T = R.T0, D = R.D; if (t <= T[0]) return D[0]; if (t >= T[T.length - 1]) return R.total;
+  const i = bs(T, t), t0 = T[i - 1], t1 = T[i], f = t1 > t0 ? (t - t0) / (t1 - t0) : 0; return D[i - 1] + (D[i] - D[i - 1]) * f;
+}
+function distAtClock(t) {
+  const T = R.T, D = R.D; if (t <= T[0]) return D[0]; if (t >= T[T.length - 1]) return R.total;
+  const i = bs(T, t), t0 = T[i - 1], t1 = T[i], f = t1 > t0 ? (t - t0) / (t1 - t0) : 0; return D[i - 1] + (D[i] - D[i - 1]) * f;
+}
+function clockAtDist(d) {
+  const D = R.D, T = R.T; if (d <= 0) return T[0]; if (d >= R.total) return T[T.length - 1];
+  const i = bs(D, d), d0 = D[i - 1], d1 = D[i], f = d1 > d0 ? (d - d0) / (d1 - d0) : 0; return T[i - 1] + (T[i] - T[i - 1]) * f;
+}
+/* video time -> effective route clock, and back */
+function routeClockAt(v) {
+  const A = syncActive() ? SYeff : null; if (!A || !A.length) return v;
+  const n = A.length;
+  if (n === 1 || v <= A[0].v) return A[0].r + (v - A[0].v);
+  if (v >= A[n - 1].v) return A[n - 1].r + (v - A[n - 1].v);
+  let i = 1; while (A[i].v < v) i++;
+  const x = A[i - 1], y = A[i]; return x.r + (y.r - x.r) * (v - x.v) / (y.v - x.v);
+}
+function videoTimeAt(r) {
+  const A = syncActive() ? SYeff : null; if (!A || !A.length) return r;
+  const n = A.length;
+  if (n === 1 || r <= A[0].r) return A[0].v + (r - A[0].r);
+  if (r >= A[n - 1].r) return A[n - 1].v + (r - A[n - 1].r);
+  let i = 1; while (A[i].r < r) i++;
+  const x = A[i - 1], y = A[i]; return x.v + (y.v - x.v) * (r - x.r) / (y.r - x.r);
+}
+/* the two functions the rest of the app uses: they take and return VIDEO time */
+const distAtTime = v => distAtClock(routeClockAt(v));
+const timeAtDist = d => videoTimeAt(clockAtDist(d));
+function riderKmh(v) {
+  const a = Math.max(videoTimeAt(R.T[0]), v - 6), b = Math.min(videoTimeAt(R.T[R.T.length - 1]), v + 6);
   if (b - a < 2) return 0;
   return (distAtTime(b) - distAtTime(a)) / (b - a) * 3.6;
 }
-function synthTimes(dur) { for (let i = 0; i < R.D.length; i++) R.T[i] = R.D[i] / R.total * dur; R.tMove = timeAtDist(8); R.synth = true; }
+function synthTimes(dur) {
+  ensureT0();
+  for (let i = 0; i < R.D.length; i++) R.T0[i] = R.T[i] = R.D[i] / R.total * dur;
+  R.synth = true; R.synthDur = dur;
+  let i = 0; while (i < R.D.length - 1 && R.D[i] < 8) i++; R.tMove = R.T0[i];
+  rebuildClock(); recomputeEff();
+}
+function anchorsOk(anchors, collapse) {
+  const cuts = cutList(collapse); let pv = -Infinity, pr = -Infinity;
+  for (const a of anchors) { const r = effOf(a.r, cuts); if (!(a.v > pv) || !(r > pr)) return false; pv = a.v; pr = r; }
+  return true;
+}
+
+/* ----- automatic analysis: work out offset, stretch and cut stops from the two lengths ----- */
+function analyzeSync(Dv) {
+  const T0 = R.T0, Tg = T0[T0.length - 1];
+  const lead = R.stops.find(s => s.edge === 'start'), tail = R.stops.find(s => s.edge === 'end');
+  const ts = lead ? lead.t1 : 0, te = tail ? tail.t0 : Tg;
+  const mids = R.stops.filter(s => !s.edge).sort((a, b) => b.dur - a.dur).slice(0, 12);
+  const evalMask = mask => {
+    let removed = 0, cnt = 0;
+    for (let k = 0; k < mids.length; k++) if ((mask >> k) & 1) { removed += mids[k].dur - SYNC_KEEP; cnt++; }
+    const eT = Math.abs((Tg - removed) / Dv - 1), eW = Math.abs((te - ts - removed) / Dv - 1);
+    return { mask, cnt, removed, eT, eW, err: Math.min(eT, eW), basis: eT <= eW + 0.002 ? 'total' : 'moving' };
+  };
+  const none = evalMask(0); let pick = none;
+  if (none.err > 0.012) for (let m = 1; m < (1 << mids.length); m++) {
+    const c = evalMask(m);
+    if (c.err < pick.err - 0.002 || (Math.abs(c.err - pick.err) <= 0.002 && c.cnt < pick.cnt)) pick = c;
+  }
+  if (pick !== none && pick.err > 0.012) pick = none;
+  const collapse = mids.filter((_, k) => (pick.mask >> k) & 1).map(s => s.i0);
+  const total = pick.basis === 'total', a0 = total ? 0 : ts, a1 = total ? Tg : te;
+  const W = (total ? Tg : te - ts) - pick.removed, rho = W / Dv, err = pick.err, pct = (Math.abs(rho - 1) * 100).toFixed(1);
+  const cutTxt = collapse.length ? ' Cut ' + collapse.length + (collapse.length === 1 ? ' stop' : ' stops') + ' (' + fmtClock(pick.removed) + ') where the camera was probably paused.' : '';
+  let anchors, conf, note;
+  if (err <= 0.012) {
+    anchors = [{ v: 0, r: a0 }]; conf = 'high';
+    note = total ? 'GPX ' + fmtClock(Tg) + ' and video ' + fmtClock(Dv) + ' agree to within ' + pct + '%. The video starts with the GPX.' + cutTxt
+                 : 'The rider is moving for ' + fmtClock(W) + ', which matches the video (' + fmtClock(Dv) + '). Lined up with when the rider sets off, ' + fmtClock(ts) + ' into the GPX.' + cutTxt;
+  } else if (err <= 0.06) {
+    anchors = [{ v: 0, r: a0 }, { v: Dv, r: a1 }]; conf = 'medium';
+    note = 'GPX and video lengths differ by ' + pct + '%, so the route was stretched to fit the video. Check it against a landmark.' + cutTxt;
+  } else {
+    anchors = [{ v: 0, r: ts }]; conf = 'low';
+    const ratio = rho >= 1 ? rho : 1 / rho, near = [2, 3, 4, 5, 6, 8, 10].find(x => Math.abs(ratio / x - 1) <= 0.03);
+    note = (Tg >= Dv ? 'The GPX (' + fmtClock(Tg) + ') is much longer than the video (' + fmtClock(Dv) + '), so where the video begins can’t be worked out automatically. '
+                     : 'The GPX (' + fmtClock(Tg) + ') is much shorter than the video (' + fmtClock(Dv) + '), so part of the video has no track. ')
+         + (near && Tg >= Dv ? 'If the video is a ' + near + '× time-lapse, add two landmarks to scale it. ' : '')
+         + 'Pause on a recognisable spot, touch the same spot on the elevation profile and press “Video shows this spot”.';
+  }
+  return { anchors, collapse: conf === 'low' ? [] : collapse, conf, note };
+}
+
+/* ----- state: load, auto-run, edit ----- */
+function commitSync(s, msg) {
+  if (!videoId) return;
+  cfg.sync = cfg.sync || {}; cfg.sync[videoId] = s; saveCfg(); SY = s;
+  rebuildClock(); recomputeEff(); renderAlignmentUi();
+  if (ride.running) rebase(msg || 'Sync changed');
+  if (msg) say(msg, 6000);
+}
+function loadSync() {
+  SY = null; SYeff = []; syncChecked = false;
+  if (R) { ensureT0(); }
+  if (syncActive()) {
+    const s = cfg.sync && cfg.sync[videoId];
+    if (s && s.fp === syncFp()) SY = s;
+  }
+  if (R) { rebuildClock(); recomputeEff(); if ($('alignStartKm')) { $('alignStartKm').value = '0'; $('alignEndKm').value = (R.total / 1000).toFixed(2); $('alignPointKm').value = '0'; } }
+  renderAlignmentUi();
+}
+function migrateLegacy() {
+  const al = cfg.alignments && cfg.alignments[videoId], st = cfg.starts && cfg.starts[videoId];
+  if (!al && !st) return null;
+  let anchors = [{ v: st || 0, r: 0 }];
+  if (al && Array.isArray(al.points) && al.points.length >= 2) {
+    const a = al.points.filter(p => Number.isFinite(p.t) && Number.isFinite(p.d)).map(p => ({ v: p.t + (st || 0), r: rawClockAtDist(clamp(p.d, 0, R.total)) })).sort((x, y) => x.v - y.v);
+    if (a.length >= 2 && anchorsOk(a, [])) anchors = a;
+  }
+  return { fp: syncFp(), src: 'manual', conf: 'high', anchors, collapse: [] };
+}
+function runAutoSync(force) {
+  if (!syncActive()) return say('Load a video and a real GPX first.', 5000, true);
+  const Dv = V.duration();
+  if (!(Dv > 30)) return say('The video’s length isn’t known yet. Wait for it to load and try again.', 6000, true);
+  if (!force && SY && SY.src === 'manual') return;
+  if (!R.hasTime && (!R.synth || Math.abs(R.synthDur - Dv) > 1)) synthTimes(Dv);
+  const res = R.hasTime ? analyzeSync(Dv) : { anchors: [{ v: 0, r: 0 }], collapse: [], conf: 'low', note: 'This GPX has no timestamps, so the route is spread evenly over the video (constant speed). Add landmarks to correct it.' };
+  commitSync({ fp: syncFp(), src: 'auto', conf: res.conf, note: res.note, anchors: res.anchors, collapse: res.collapse }, null);
+  log('Auto-sync (' + res.conf + '): ' + res.note);
+  say('Auto-sync: ' + res.note, 9000, res.conf === 'low');
+}
+function trySync() {
+  if (!syncActive()) return;
+  const Dv = V.duration(); if (!(Dv > 30)) return;
+  if (!R.hasTime && (!R.synth || Math.abs(R.synthDur - Dv) > 1)) synthTimes(Dv);
+  if (SY && SY.fp !== syncFp()) { SY = null; }
+  if (!SY) { const legacy = migrateLegacy(); if (legacy) commitSync(legacy, null); else runAutoSync(false); }
+}
+function ensureManual() {
+  if (SY) return { fp: syncFp(), src: 'manual', conf: 'high', anchors: SY.anchors.map(a => ({ ...a })), collapse: SY.collapse.slice() };
+  return { fp: syncFp(), src: 'manual', conf: 'high', anchors: [], collapse: [] };
+}
+function addAnchor(v, r, msg) {
+  if (!R || !videoId || R.isDemo) return say('Load the video and a real GPX first.', 5000, true);
+  if (!R.hasTime && !R.synth) { const dur = V.duration(); if (!(dur > 0)) return say('The video isn’t ready yet. Try again in a moment.', 5000, true); synthTimes(dur); }
+  const s = ensureManual();
+  const base = SY && SY.conf !== 'low' ? s.anchors : [];
+  const kept = base.filter(a => Math.abs(a.v - v) >= 3); kept.push({ v, r }); kept.sort((a, b) => a.v - b.v);
+  if (!anchorsOk(kept, s.collapse)) return say('That would send the route backwards. Check you picked the right spot, and that landmarks come in the same order in the video and on the route.', 9000, true);
+  s.anchors = kept; commitSync(s, msg);
+}
+function removeAnchor(i) { const s = ensureManual(); s.anchors.splice(i, 1); commitSync(s, 'Landmark removed.'); }
+function toggleStop(i0) { const s = ensureManual(), k = s.collapse.indexOf(i0); if (k >= 0) s.collapse.splice(k, 1); else s.collapse.push(i0); commitSync(s, k >= 0 ? 'Stop kept in the video.' : 'Stop cut from the video.'); }
+function shiftRoute(deltaVideoSec) {
+  if (!R || !videoId || R.isDemo) return say('Load the video and a real GPX first.', 5000, true);
+  const s = ensureManual(); if (!s.anchors.length) s.anchors = [{ v: 0, r: 0 }];
+  s.anchors.forEach(a => { a.r -= deltaVideoSec; }); commitSync(s, null);
+}
+function syncHere() {
+  if (!R || !videoId || !realReady()) return say('Load the video and GPX first.', 5000, true);
+  addAnchor(V.time(), rawClockAtDist(insp.d), 'Synced: video ' + fmtClock(V.time()) + ' is at ' + (insp.d / 1000).toFixed(2) + ' km.');
+}
+
 
 /* ---------- YouTube ---------- */
 let player = null, ytReady = false, videoId = null, ytState = -1, prevYt = -1;
-const s0 = () => (videoId && cfg.starts[videoId]) || 0;
 function parseVideoId(u) {
   u = (u || '').trim(); if (/^[\w-]{11}$/.test(u)) return u;
   try { const x = new URL(u), h = x.hostname.replace(/^www\.|^m\./, '');
@@ -748,12 +867,9 @@ function makePlayer() {
 function loadVideo() {
   const id = parseVideoId($('yturl').value);
   if (!id) return say('Paste a full YouTube link, for example https://www.youtube.com/watch?v=…', 8000, true);
-  const changed = videoId !== id;
-  videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); $('s0val').textContent = fmtTime(s0()); loadLoop(); renderAlignmentUi();
-  if (changed) { $('chapterText').value = ''; $('chapterFetchStatus').textContent = 'Fetching chapters for this video…'; }
+  videoId = id; cfg.url = $('yturl').value.trim(); saveCfg(); loadLoop(); loadSync();
   log('Video: ' + id);
   if (ytReady) makePlayer(); else say('Loading the YouTube player…', 4000);
-  if (changed) fetchVideoChapters(id);
 }
 let weResumed = false, snapped = false, curRateLog = 1;
 function onYtState() {
@@ -896,11 +1012,10 @@ function setQzUi(text, on) { $('qzTxt').textContent = text; $('qzDot').classList
 const ride = { running: false, paused: false, demo: false, demoLaps: false, dUser: 0, vSm: 0, gSm: 0, gSent: null, gSentAt: 0 };
 const sim = { t: 0, speed: 0, power: null, cad: null, hr: null };
 let last = performance.now(), lastTv = null, lowSince = null, pausedByUs = false, selfSeekUntil = 0, lastSeekAt = 0, rateSm = 1, checkAt = 0, lastReq = 1, wake = null;
-const off = () => virtual ? 0 : s0();
 
 function rebase(why) {
   if (!R || !(virtual || realReady())) return;
-  ride.dUser = distAtTime(V.time() - off()); lastTv = null; log(why + '; re-aligned you with the rider.');
+  ride.dUser = distAtTime(V.time()); lastTv = null; log(why + '; re-aligned you with the rider.');
 }
 function applyRate(r) {
   r = Math.round(r * 20) / 20;
@@ -949,7 +1064,7 @@ function jumpTo(d) {
   if (!R) return;
   if (!(virtual || realReady())) return say('Load the video first, then you can jump to a spot.', 5000, true);
   if (!R.hasTime && !R.synth) { const dur = virtual ? R.total / (25 / 3.6) : V.duration(); if (dur > 0) synthTimes(dur); else return say('The video isn’t ready yet. Try again in a moment.', 5000, true); }
-  const t = clamp(timeAtDist(d) + off(), 0, (V.duration() || 1e9) - 1);
+  const t = clamp(timeAtDist(d), 0, (V.duration() || 1e9) - 1);
   V.seek(t); selfSeekUntil = performance.now() + 3000; lastTv = null;
   if (ride.running) ride.dUser = d;
   log('Jumped video to ' + fmtTime(t) + ' (route ' + (d / 1000).toFixed(2) + ' km).'); say('Jumped to ' + (d / 1000).toFixed(2) + ' km.', 3000);
@@ -997,7 +1112,7 @@ function updateLapRow() {
   $('lapBest').textContent = laps.length ? fmtClock(Math.min(...laps.map(l => l.sec))) : '–';
 }
 function jumpToLoopStart(now) {
-  const t = clamp(timeAtDist(loop.s) + off(), 0, (V.duration() || 1e9) - 1);
+  const t = clamp(timeAtDist(loop.s), 0, (V.duration() || 1e9) - 1);
   V.seek(t); ride.dUser = loop.s; lastTv = null; selfSeekUntil = now + 3000; lastSeekAt = now; lastLoopJump = now; loopArmed = false;
 }
 function completeLap(now) {
@@ -1174,12 +1289,12 @@ function startRide(demo, opts) {
   ride.demo = !!demo; ride.demoLaps = !!(demo && opts && opts.laps);
   if (ride.demoLaps) { savedLoop = { s: loop.s, e: loop.e, on: loop.on }; loop.s = 900; loop.e = 1900; loop.on = true; }
   if (!R.hasTime && !R.synth) {
-    const fullDur = virtual ? R.total / (25 / 3.6) : V.duration();
-    const dur = Math.max(1, fullDur - off());
-    if (dur > 0) { synthTimes(dur); log('GPX has no reliable timestamps; using distance-based timing across the available video duration.'); }
+    const dur = virtual ? R.total / (25 / 3.6) : V.duration();
+    if (dur > 0) { synthTimes(dur); log('GPX has no timestamps; spreading the route evenly over the video.'); }
   }
+  trySync();
   rec = newRec(); rec.demo = !!demo; loopArmed = true;
-  ride.running = true; ride.dUser = distAtTime(V.time() - off()); ride.vSm = 0; rateSm = 1; lastTv = null; pausedByUs = false; lowSince = null; sim.t = 0;
+  ride.running = true; ride.dUser = distAtTime(V.time()); ride.vSm = 0; rateSm = 1; lastTv = null; pausedByUs = false; lowSince = null; sim.t = 0;
   if (loopActive()) { jumpToLoopStart(performance.now()); log('Loop mode: lap 1 starts at ' + kmTxt(loop.s) + '.'); }
   ride.gSm = clamp(gradeAt(ride.dUser) * cfg.strength / 100, cfg.maxDown, cfg.maxUp); ride.gSent = null;
   V.setRate(1); weResumed = true; V.play();
@@ -1209,7 +1324,8 @@ function tick() {
   ride.vSm += 0.35 * (vRaw - ride.vSm);
   let tv = 0, rate = 1, playing = false;
   try { tv = V.time(); rate = V.rate(); playing = V.playing(); } catch (e) {}
-  const tg = tv - off(), follow = cfg.mode === 'follow';
+  if (!syncChecked && syncActive() && V.duration() > 30) { syncChecked = true; trySync(); }
+  const tg = tv, follow = cfg.mode === 'follow';
   let dVid = 0, vRider = 0, errM = 0;
   if (R) { dVid = distAtTime(tg); vRider = riderKmh(tg); }
 
@@ -1232,7 +1348,7 @@ function tick() {
         if (Math.abs(rateSm - rate) > (snapped && !virtual ? 0.15 : 0.045)) applyRate(rateSm);
         if (checkAt && now > checkAt) { checkAt = 0; const a = V.rate(); if (!snapped && Math.abs(a - lastReq) > 0.03) { snapped = true; log('YouTube only accepts fixed speeds (' + V.rates().join(', ') + '). Using those and jumping ahead or back when the gap grows.'); } }
         if (now - lastSeekAt > 12000 && (((snapped && !virtual) && Math.abs(errT) > 8) || Math.abs(errT) > 25)) {
-          const target = clamp(timeAtDist(ride.dUser) + off(), 0, (V.duration() || 1e9) - 1);
+          const target = clamp(timeAtDist(ride.dUser), 0, (V.duration() || 1e9) - 1);
           V.seek(target); lastSeekAt = now; selfSeekUntil = now + 3000; lastTv = null;
           log('Caught up: jumped video to ' + fmtTime(target) + ' (you were ' + (errT > 0 ? 'ahead' : 'behind') + ' by ' + Math.abs(errT).toFixed(0) + ' s).');
         }
@@ -1920,232 +2036,70 @@ $('gpxfile').addEventListener('change', async e => {
   try {
     R = parseGpx(await f.text()); buildGrid(); updateRouteReadiness();
     const km = (R.total / 1000).toFixed(1);
-    $('gpxInfo').textContent = km + ' km' + (R.hasEle ? ', ' + Math.round(R.ascent) + ' m climbing' : ', no elevation data') + (R.hasTime ? ', timestamps '+Math.round(R.timeCoverage*100)+'% complete.' : ', no reliable timestamps (distance-based timing required).');
-    log('Route loaded: ' + f.name + ' (' + km + ' km, timestamps ' + (R.hasTime ? 'yes' : 'no') + ', elevation ' + (R.hasEle ? 'yes' : 'no') + ').'); renderAlignmentUi();
+    $('gpxInfo').textContent = km + ' km' + (R.hasEle ? ', ' + Math.round(R.ascent) + ' m climbing' : ', no elevation data') + (R.hasTime ? ', with timestamps.' : ', no timestamps (route is spread evenly over the video).');
+    log('Route loaded: ' + f.name + ' (' + km + ' km, timestamps ' + (R.hasTime ? 'yes' : 'no') + ', elevation ' + (R.hasEle ? 'yes' : 'no') + (R.stops && R.stops.length ? ', ' + R.stops.length + ' stop(s)' : '') + ').'); loadSync();
     say('Route loaded.', 3000);
-  } catch (err) { R = null; updateRouteReadiness(); $('gpxInfo').textContent = err.message; renderAlignmentUi(); say(err.message, 8000, true); }
+  } catch (err) { R = null; updateRouteReadiness(); $('gpxInfo').textContent = err.message; loadSync(); say(err.message, 8000, true); }
 });
 
-function fmtDurationShort(sec){
-  if(!Number.isFinite(sec)||sec<=0)return '0s';
-  const s=Math.round(sec),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;
-  return h?h+'h '+m+'m':m?m+'m '+r+'s':r+'s';
+function syncRow(text, btnText, onClick) {
+  const row = document.createElement('div'); row.className = 'syncRow';
+  const s = document.createElement('span'); s.textContent = text; row.appendChild(s);
+  if (btnText) { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = btnText; b.onclick = onClick; row.appendChild(b); }
+  return row;
 }
-function renderGpxAnalysis(){
-  const host=$('gpxAnalysis');if(!host)return;
-  if(!R){host.textContent='Load a GPX file to inspect its timing quality.';return;}
-  const a=R.timing;
-  if(!a){host.textContent=R.hasTime?'Timestamped route; diagnostics unavailable.':'No reliable timestamps. Ridesync will need to estimate timing from distance and video duration.';return;}
-  const badge=a.quality==='high'?'High':a.quality==='medium'?'Medium':'Low';
-  const cls=a.quality==='high'?'syncBadge':a.quality==='medium'?'syncBadge warn':'syncBadge bad';
-  const items=[
-    ['Timestamp coverage',(a.timeCoverage*100).toFixed(1)+'%'],
-    ['Median sample interval',a.medianInterval==null?'—':a.medianInterval.toFixed(1)+' s'],
-    ['Likely pauses',a.pauseCount+' · '+fmtDurationShort(a.pauseSeconds)],
-    ['Possible recording gaps',a.gapCount+' · '+fmtDurationShort(a.gapSeconds)],
-    ['Low-movement intervals',a.stationaryCount],
-    ['GPS speed spikes',a.implausibleCount],
-    ['Maximum sampled speed',a.maxSpeed==null?'—':a.maxSpeed.toFixed(1)+' km/h']
-  ];
-  host.replaceChildren();
-  const head=document.createElement('div');head.className='syncHead';
-  const title=document.createElement('span');title.textContent='GPX timing diagnostics';
-  const badgeEl=document.createElement('span');badgeEl.className=cls;badgeEl.textContent=badge+' confidence';
-  head.append(title,badgeEl);host.append(head);
-  const grid=document.createElement('div');grid.className='syncGrid';
-  for(const [label,value] of items){const row=document.createElement('div');row.className='syncItem';const l=document.createElement('span');l.textContent=label;const v=document.createElement('strong');v.textContent=value;row.append(l,v);grid.append(row);}
-  host.append(grid);
-  for(const note of a.notes||[]){const p=document.createElement('div');p.className='syncNote';p.textContent='• '+note;host.append(p);}
-  const disclaimer=document.createElement('div');disclaimer.className='syncNote';disclaimer.textContent=R.hasTime?'Diagnostics assess GPX data quality only. Video correspondence and edit points still need to be established.':'No timestamp-based alignment is possible from this file alone.';host.append(disclaimer);
-}
-function analyzeLoadedGpx(){
-  if(!R)return say('Load a GPX file first.',4000,true);
-  renderGpxAnalysis();
-  const a=R.timing;
-  log('GPX timing analysis: '+(R.hasTime?'timestamps '+(R.timeCoverage*100).toFixed(1)+'%, quality '+(a?.quality||'unknown')+', '+(a?.pauseCount||0)+' likely pauses, '+(a?.gapCount||0)+' possible gaps.':'insufficient timestamps; distance-based timing required.'));
-  say('GPX timing analysis complete.',3500);
+function describeManual() {
+  const n = SY.anchors.length, c = SY.collapse.length;
+  if (!n && !c) return 'Sync cleared: the GPX clock is used as it is, starting with the video.';
+  return 'Manual sync: ' + (n === 1 ? 'a start offset' : n + ' landmarks') + (c ? ', ' + c + (c === 1 ? ' stop' : ' stops') + ' cut' : '') + '.';
 }
 function renderAlignmentUi() {
-  if (!$('alignStartKm')) return;
-  renderGpxAnalysis();
-  const totalKm = R ? R.total / 1000 : 0, a = activeAlignment();
-  $('alignStartKm').max = totalKm.toFixed(2); $('alignEndKm').max = totalKm.toFixed(2); $('alignPointKm').max = totalKm.toFixed(2);
-  if (a) {
-    $('alignStartKm').value = (a.points[0].d / 1000).toFixed(2);
-    $('alignEndKm').value = (a.points[a.points.length - 1].d / 1000).toFixed(2);
-    $('alignSummary').textContent = `Aligned ${(a.points[0].d/1000).toFixed(2)}–${(a.points[a.points.length-1].d/1000).toFixed(2)} km across ${(a.points[a.points.length-1].t/60).toFixed(1)} min.`;
-    $('alignPoints').textContent = a.points.length > 2 ? a.points.slice(1,-1).map((p,i)=>`Point ${i+1}: ${(p.t/60).toFixed(1)} min → ${(p.d/1000).toFixed(2)} km`).join(' · ') : 'No intermediate sync points.';
-  } else {
-    $('alignStartKm').value = '0'; $('alignEndKm').value = totalKm.toFixed(2);
-    $('alignSummary').textContent = R && videoId ? 'Not aligned. Fit the selected GPX section to the video duration.' : 'Load a video and GPX to configure alignment.';
-    $('alignPoints').textContent = '';
-  }
+  const chip = $('syncChip'); if (!chip) return;
+  const have = !!(R && videoId && !R.isDemo), totalKm = R ? R.total / 1000 : 0;
+  ['alignStartKm', 'alignEndKm', 'alignPointKm'].forEach(id => { $(id).max = totalKm.toFixed(2); });
+  chip.className = 'chip';
+  if (!have) { chip.textContent = 'Waiting for video and GPX'; $('alignSummary').textContent = 'Load a video and its GPX file. Ridesync lines them up automatically.'; }
+  else if (!SY) { chip.textContent = 'Not synced yet'; chip.classList.add('low'); $('alignSummary').textContent = 'Waiting for the video’s length so it can sync automatically…'; }
+  else if (SY.src === 'manual') { chip.textContent = 'Manual sync'; chip.classList.add('high'); $('alignSummary').textContent = describeManual(); }
+  else { chip.textContent = 'Auto-synced, ' + ({ high: 'looks right', medium: 'worth checking', low: 'needs a landmark' })[SY.conf]; chip.classList.add(SY.conf); $('alignSummary').textContent = SY.note; }
+  $('s0val').textContent = have ? fmtTime(videoTimeAt(R.T[0])) : '0:00.0';
+  const stops = have ? (R.stops || []).filter(s => !s.edge) : [];
+  $('syncStopsBox').hidden = !stops.length;
+  $('syncStops').replaceChildren(...stops.map(s => { const cutNow = !!(SY && SY.collapse.includes(s.i0)); return syncRow((s.d / 1000).toFixed(2) + ' km: stopped ' + fmtClock(s.dur) + (cutNow ? ' (cut)' : ''), cutNow ? 'Keep' : 'Cut', () => toggleStop(s.i0)); }));
+  const anchors = have && SY ? SY.anchors : [];
+  $('alignPoints').replaceChildren(...anchors.map((a, i) => syncRow('Video ' + fmtClock(a.v) + ' = ' + (distAtRawClock(a.r) / 1000).toFixed(2) + ' km', 'Remove', () => removeAnchor(i))));
 }
 function fitRouteToVideo() {
-  if (!R || !videoId) return say('Load a video and GPX first.', 5000, true);
-  const dur = V.duration(), duration = Number.isFinite(dur) && dur > 0 ? dur - off() : 0;
-  if (!(duration > 1)) return say('Video duration is not available yet. Wait for the video to finish loading.', 6000, true);
+  if (!R || !videoId || R.isDemo) return say('Load a video and GPX first.', 5000, true);
+  const Dv = V.duration(); if (!(Dv > 30)) return say('The video’s length isn’t known yet. Wait for it to load.', 6000, true);
+  if (!R.hasTime && !R.synth) synthTimes(Dv);
   const start = Number($('alignStartKm').value) * 1000, end = Number($('alignEndKm').value) * 1000;
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > R.total || end - start < 50) return say('Choose a valid GPX start and finish at least 50 metres apart.', 6000, true);
-  cfg.alignments ||= {}; cfg.alignments[videoId] = { points: [{t:0,d:start},{t:duration,d:end}] };
-  saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route fitted to video');
-  say(`Aligned ${(start/1000).toFixed(2)}–${(end/1000).toFixed(2)} km to the video.`, 5000);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > R.total + 1 || end - start < 50) return say('Choose a valid GPX start and finish at least 50 metres apart.', 6000, true);
+  const s = ensureManual(); s.anchors = [{ v: 0, r: rawClockAtDist(start) }, { v: Dv, r: rawClockAtDist(end) }];
+  if (!anchorsOk(s.anchors, s.collapse)) return say('That section runs backwards in time. Check the start and finish.', 6000, true);
+  commitSync(s, 'Fitted ' + (start / 1000).toFixed(2) + ' to ' + (end / 1000).toFixed(2) + ' km across the whole video.');
 }
 function clearRouteAlignment() {
-  if (videoId && cfg.alignments) delete cfg.alignments[videoId];
-  saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route alignment cleared');
-  say('Route alignment cleared; original GPX timing restored.', 5000);
+  if (!videoId) return;
+  commitSync({ fp: syncFp(), src: 'manual', conf: 'high', anchors: [], collapse: [] }, 'Sync cleared. The GPX clock now starts with the video.');
 }
 function addRouteSyncPoint() {
-  if (!R || !videoId || !(virtual || realReady())) return say('Load the video and GPX first.', 5000, true);
-  const a = activeAlignment(); if (!a) return say('Fit the route to the video first.', 5000, true);
-  const t = V.time() - off(), d = Number($('alignPointKm').value) * 1000, p = a.points, first = p[0], last = p[p.length-1];
-  if (!Number.isFinite(d) || d <= first.d || d >= last.d) return say('Choose a GPX position between the selected start and finish.', 5000, true);
-  if (t <= first.t + 1 || t >= last.t - 1) return say('Move the video to an intermediate point, not the beginning or end.', 5000, true);
-  if (p.some(x => Math.abs(x.t-t)<2 || Math.abs(x.d-d)<10)) return say('There is already a sync point too close to that position.', 5000, true);
-  p.push({t,d}); p.sort((x,y)=>x.t-y.t);
-  if (p.some((x,i)=>i && x.d<=p[i-1].d)) { p.splice(p.findIndex(x=>x.t===t),1); return say('Sync points must move forward through both the video and GPX route.',6000,true); }
-  saveCfg(); renderAlignmentUi(); if (ride.running) rebase('Route sync point added');
-  say(`Sync point added at ${fmtTime(t+off())} → ${(d/1000).toFixed(2)} km.`,5000);
+  if (!R || !videoId || !realReady()) return say('Load the video and GPX first.', 5000, true);
+  const km = Number($('alignPointKm').value) * 1000;
+  if (!Number.isFinite(km) || km < 0 || km > R.total) return say('Choose a position on the route.', 5000, true);
+  addAnchor(V.time(), rawClockAtDist(km), 'Landmark added: video ' + fmtClock(V.time()) + ' is at ' + (km / 1000).toFixed(2) + ' km.');
 }
-
-function parseChapterStamp(s){
-  const m=String(s).trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
-  if(!m)return null;
-  return (m[1]?Number(m[1])*3600:0)+Number(m[2])*60+Number(m[3]);
-}
-function normPlace(s){
-  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[–—-]/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
-}
-function chapterWaypointMatch(label,waypoints){
-  const stop=new Set(['the','and','with','from','into','over','under','near','view','views','village','historic','beautiful','spectacular','discovering','entering','riding','along','route','ride','bike','road','path','coastal','start','finish','at','of','a','an','to']);
-  const tokens=normPlace(label).split(' ').filter(t=>t.length>2&&!stop.has(t));
-  if(!tokens.length)return null;
-  let best=null,bestScore=0;
-  for(const w of waypoints){
-    const wn=normPlace(w.name), wt=wn.split(' ').filter(t=>t.length>2);
-    if(!wt.length)continue;
-    const hits=tokens.filter(t=>wt.some(x=>x===t||x.includes(t)||t.includes(x))).length;
-    const precision=hits/tokens.length, recall=hits/wt.length;
-    const score=precision*0.65+recall*0.35;
-    if(score>bestScore){bestScore=score;best=w;}
-  }
-  return bestScore>=0.42?best:null;
-}
-function extractYoutubeChapters(description){
-  const lines=String(description||'').replace(/\r/g,'').split('\n');
-  const found=[];
-  for(const line of lines){
-    const m=line.trim().match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s*(?:[-–—|:]\s*)?(.{2,})$/);
-    if(!m)continue;
-    const t=parseChapterStamp(m[1]);
-    if(t==null)continue;
-    const label=m[2].trim().replace(/^[-–—|:]\s*/, '');
-    if(!label||found.some(x=>x.videoT===t))continue;
-    found.push({videoT:t,label});
-  }
-  return found.sort((a,b)=>a.videoT-b.videoT);
-}
-async function fetchVideoChapters(expectedId=videoId){
-  if(!expectedId)return;
-  const status=$('chapterFetchStatus');
-  status.textContent='Retrieving this video’s description…';
-  try{
-    // Reuse the existing authenticated video-inspection API; no video-specific data is embedded in the frontend.
-    const data=await catalogRequest('/api/youtube/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:'https://www.youtube.com/watch?v='+expectedId})});
-    if(videoId!==expectedId)return;
-    const description=data.description||data.video?.description||data.snippet?.description||data.raw_description||'';
-    const chapters=extractYoutubeChapters(description);
-    if(chapters.length){
-      $('chapterText').value=chapters.map(c=>`${fmtChapterStamp(c.videoT)} ${c.label}`).join('\n');
-      status.textContent=`Loaded ${chapters.length} chapters from this video’s description.`;
-      log(`Retrieved ${chapters.length} YouTube chapters for ${expectedId}.`);
-    }else{
-      status.textContent=description?'No timestamped chapters found in this video’s description.':'The inspection API did not return the video description. Paste chapter lines manually if available.';
-    }
-  }catch(e){
-    if(videoId===expectedId)status.textContent=e.message.includes('Sign in')?'Sign in to your Catalog to retrieve chapters automatically. You can also paste them manually.':'Could not retrieve chapters: '+e.message;
-  }
-}
-function fmtChapterStamp(seconds){
-  const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),s=seconds%60;
-  return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-}
-
-function autoAlignFromChapters(){
-  if(!R||!videoId)return say('Load the video and GPX first.',5000,true);
-  if(!R.hasTime)return say('This GPX has no sufficiently complete timestamps. Chapter-time synchronization needs real GPX timestamps.',7000,true);
-  const raw=$('chapterText').value.split(/\r?\n/).map(line=>{
-    const m=line.trim().match(/^((?:\d+:)?\d{1,2}:\d{2})\s*(?:[|–—-]\s*|\s+)(.+)$/);
-    if(!m)return null;const t=parseChapterStamp(m[1]);return t==null?null:{videoT:t,label:m[2].trim()};
-  }).filter(Boolean);
-  if(raw.length<2)return say('Paste at least two timestamped chapter landmarks.',6000,true);
-  const matches=[];
-  for(const c of raw){
-    const w=chapterWaypointMatch(c.label,R.waypoints||[]);
-    if(!w)continue;
-    if(w.nearestM>180)continue;
-    if(matches.some(x=>Math.abs(x.d-w.d)<25))continue;
-    matches.push({videoT:c.videoT,label:c.label,waypoint:w.name,d:w.d,gpxT:w.t,nearestM:w.nearestM});
-  }
-  matches.sort((a,b)=>a.d-b.d);
-  const report=$('chapterAlignmentReport');
-  if(matches.length<2){
-    report.textContent=`Only ${matches.length} chapter landmark(s) matched to named GPX waypoints. Add more recognizable chapter names or GPX waypoints; no alignment was changed.`;
-    return say('Not enough reliable chapter-to-GPX waypoint matches.',6000,true);
-  }
-  // Each matched landmark independently estimates the video intro:
-  // video chapter time minus elapsed GPX recording time at that waypoint.
-  // The median is robust to a few chapter descriptions that do not identify
-  // the exact GPX point. The finish is retained as a separate endpoint check,
-  // not allowed to dominate the intro estimate.
-  const offsets=matches.map(m=>m.videoT-m.gpxT).sort((a,b)=>a-b);
-  const startVideoT=offsets.length%2?offsets[(offsets.length-1)/2]:(offsets[offsets.length/2-1]+offsets[offsets.length/2])/2;
-  const duration=V.duration();
-  if(!(Number.isFinite(duration)&&duration>0))return say('Wait for the YouTube video duration to load before auto-aligning.',6000,true);
-  if(startVideoT<0||startVideoT>=matches[0].videoT+60){
-    report.textContent=`The landmark offsets predict a route start at ${fmtTime(startVideoT)}, which is not a valid intro position. No alignment was changed.`;
-    return say('Could not confidently extrapolate the video start from these anchors.',7000,true);
-  }
-  // Build a piecewise mapping using every ordered landmark. Local changes in
-  // offset are preserved, so edits/cuts do not force one global linear rate.
-  const candidates=[{t:startVideoT,d:0,kind:'inferred start'},...matches.map(m=>({t:m.videoT,d:m.d,kind:m.waypoint})),{t:duration,d:R.total,kind:'GPX/video finish'}]
-    .sort((a,b)=>a.t-b.t);
-  const points=[];
-  for(const p of candidates){
-    const prev=points[points.length-1];
-    if(prev&&(!(p.t>prev.t+1)||!(p.d>prev.d+5)))continue;
-    points.push({t:p.t,d:p.d,kind:p.kind});
-  }
-  if(points.length<3||points[0].d!==0||points[points.length-1].d<R.total-1){
-    report.textContent='The matched anchors could not form a complete monotonic start-to-finish mapping. Existing alignment was left untouched.';
-    return say('Chapter anchors conflict; no alignment was applied.',6500,true);
-  }
-  const residuals=matches.map(m=>m.videoT-m.gpxT-startVideoT);
-  const absResiduals=residuals.map(Math.abs).sort((a,b)=>a-b);
-  const medianResidual=absResiduals[Math.floor(absResiduals.length/2)]||0;
-  const offsetRange=offsets[offsets.length-1]-offsets[0];
-  const finishOffset=duration-R.T[R.T.length-1];
-  const confidence=offsetRange<=90?'reasonably consistent':offsetRange<=240?'mixed; local edits or imprecise landmarks likely':'low; landmark timings disagree substantially';
-  cfg.starts[videoId]=0;
-  cfg.alignments||={};cfg.alignments[videoId]={points:points.map(p=>({t:p.t,d:p.d})),source:'chapter-gpx-time',createdAt:Date.now(),chapterAnchors:matches};
-  saveCfg();renderAlignmentUi();if(ride.running)rebase('Automatic chapter/GPX time alignment');
-  const list=matches.map(m=>`${fmtTime(m.videoT)} ${m.label} → GPX ${fmtTime(m.gpxT)} (${(m.d/1000).toFixed(2)} km, waypoint ${m.nearestM.toFixed(0)} m away)`).join('\n');
-  report.textContent=`Applied ${matches.length} timestamped GPX waypoint anchors. Estimated video intro: ${fmtTime(startVideoT)} (median of independent landmark offsets). Offset spread: ${fmtTime(offsetRange)}; ${confidence}. Video-end vs GPX-end offset: ${fmtTime(finishOffset)}. The finish is used as the final route anchor, not as the sole start calculation.\n\n${list}\n\n${Math.abs(finishOffset-startVideoT)>90?'WARNING: the end-duration estimate disagrees with the landmark-derived intro. This may indicate cuts, unrepresented stops, or a mismatched landmark.':'The finish-duration check broadly agrees with the landmark-derived intro.'}`;
-  log(`Chapter auto-alignment: ${matches.length} waypoint anchors, intro ${fmtTime(startVideoT)}, offset spread ${fmtTime(offsetRange)}, finish offset ${fmtTime(finishOffset)}.`);
-  say(`Automatic alignment applied. Estimated intro ${fmtTime(startVideoT)}.`,6000,offsetRange>90||Math.abs(finishOffset-startVideoT)>90);
-}
-
-$('btnAnalyzeGpx').onclick = analyzeLoadedGpx;
-$('btnAutoAlignChapters').onclick = autoAlignFromChapters;
-$('btnFetchChapters').onclick = () => fetchVideoChapters(videoId);
 $('btnFitRoute').onclick = fitRouteToVideo;
 $('btnClearAlignment').onclick = clearRouteAlignment;
 $('btnAddSyncPoint').onclick = addRouteSyncPoint;
-
-document.querySelectorAll('[data-s0]').forEach(b => b.onclick = () => setS0(s0() + (+b.dataset.s0)));
-function setS0(v) { if (!videoId) return say('Load the video first.', 4000, true); cfg.starts[videoId] = v; saveCfg(); $('s0val').textContent = fmtTime(v); if (ride.running) rebase('Route start changed'); }
-$('btnMove').onclick = () => { if (!R || !player) return say('Load the video and GPX first.', 4000, true); setS0(player.getCurrentTime() - R.tMove); };
+$('btnAutoSync').onclick = () => runAutoSync(true);
+$('btnSyncHere').onclick = syncHere;
+document.querySelectorAll('[data-s0]').forEach(b => b.onclick = () => shiftRoute(+b.dataset.s0));
+$('btnMove').onclick = () => {
+  if (!R || !videoId || !realReady() || R.isDemo) return say('Load the video and GPX first.', 4000, true);
+  const s = ensureManual(); if (!s.anchors.length) s.anchors = [{ v: 0, r: 0 }];
+  const delta = R.tMove - routeClockAt(V.time()); s.anchors.forEach(a => { a.r += delta; }); commitSync(s, 'Lined up: the rider starts moving at this point in the video.');
+};
 $('btnQz').onclick = () => connectQz(false);
 $('btnQzAll').onclick = () => connectQz(true);
 $('btnQzOff').onclick = disconnectQz;
@@ -2226,7 +2180,7 @@ $('pauseStopped').checked = cfg.pauseStopped;
 $('pauseStopped').onchange = e => { cfg.pauseStopped = e.target.checked; saveCfg(); if (!cfg.pauseStopped && pausedByUs) { pausedByUs = false; weResumed = true; player.playVideo(); } };
 window.addEventListener('resize', () => drawProfile(0));
 
-if (cfg.url) { $('yturl').value = cfg.url; videoId = parseVideoId(cfg.url); $('s0val').textContent = fmtTime(s0()); }
+if (cfg.url) { $('yturl').value = cfg.url; videoId = parseVideoId(cfg.url); }
 loadLoop();
 try {
   const raw = localStorage.getItem(PKEY);
