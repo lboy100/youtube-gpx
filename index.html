@@ -95,8 +95,8 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 .catalogMiniBadge.easy{background:#1d5638;color:#a8f0c2}.catalogMiniBadge.medium{background:#66501b;color:#ffe08a}.catalogMiniBadge.hard{background:#682d2d;color:#ffb0a7}
 .catalogMiniStars{font-size:10px;letter-spacing:0}
 .catalogMiniHint{font-size:10px;color:var(--muted);line-height:1.3}
-@media(max-width:520px){.catalogRide{grid-template-columns:84px minmax(0,1fr);}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogRidePreview{grid-column:1/-1}}
-.catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}.catalogPlaylist{display:grid;gap:9px}.catalogPlaylistItem{display:grid;grid-template-columns:64px 1fr auto;gap:9px;align-items:center;padding:9px;background:var(--panel);border-radius:9px}.catalogPlaylistItem img{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.catalogPlaylistItem .meta{min-width:0}.catalogPlaylistItem strong{display:block;font-size:13px}.catalogPlaylistItem small{display:block;color:var(--muted);font-size:12px}.catalogPlaylistLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.catalogPlaylistLinks a{font-size:12px;color:var(--down)}
+@media(max-width:520px){.catalogRide{grid-template-columns:84px minmax(0,1fr);}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogRidePreview{grid-column:1/-1}.catalogTools{grid-template-columns:1fr 1fr}.catalogTools input{grid-column:1/-1}}
+.catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogTools{display:grid;grid-template-columns:minmax(180px,2fr) repeat(2,minmax(130px,1fr));gap:8px;margin:10px 0}.catalogTools input,.catalogTools select{width:100%;min-width:0}.catalogCount{font-size:12px;color:var(--muted);margin:0 0 6px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}.catalogPlaylist{display:grid;gap:9px}.catalogPlaylistItem{display:grid;grid-template-columns:64px 1fr auto;gap:9px;align-items:center;padding:9px;background:var(--panel);border-radius:9px}.catalogPlaylistItem img{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.catalogPlaylistItem .meta{min-width:0}.catalogPlaylistItem strong{display:block;font-size:13px}.catalogPlaylistItem small{display:block;color:var(--muted);font-size:12px}.catalogPlaylistLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.catalogPlaylistLinks a{font-size:12px;color:var(--down)}
 .profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.profileGrid .field{min-width:0}.zoneList{display:grid;gap:6px}.zoneRow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:7px 9px;background:var(--panel);border-radius:8px;font-size:13px}.zoneSwatch{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--sign)}.readiness{padding:10px 12px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .readiness .meta{font-size:12px;color:var(--muted);letter-spacing:.08em;font-weight:700}
 .readinessBadge{display:inline-flex;align-items:center;gap:9px;padding:7px 12px;border-radius:999px;font:700 16px/1 var(--num);letter-spacing:.04em}
@@ -228,6 +228,13 @@ body.rfs #profile{cursor:crosshair}
             <button class="btn primary" id="catalogSave">Save video + GPX to Catalog</button>
           </div>
           <div class="row" style="justify-content:space-between"><strong>My rides</strong><button class="btn small" id="catalogRefresh">Refresh</button></div>
+          <div class="catalogTools" aria-label="Search, filter and sort your rides">
+            <input id="catalogSearch" type="search" placeholder="Search rides or channels…" aria-label="Search rides or channels">
+            <select id="catalogDifficultyFilter" aria-label="Filter by difficulty"><option value="all">All difficulties</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+            <select id="catalogSeasonFilter" aria-label="Filter by season"><option value="all">All seasons</option><option value="winter">Winter</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="unknown">Unknown season</option></select>
+            <select id="catalogSort" aria-label="Sort rides"><option value="added-desc">Recently added</option><option value="added-asc">Oldest added</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="difficulty-asc">Difficulty: easiest first</option><option value="difficulty-desc">Difficulty: hardest first</option></select>
+          </div>
+          <p id="catalogCount" class="catalogCount" aria-live="polite"></p>
           <div id="catalogList"><p class="hint">Loading your Catalog…</p></div>
         </div>
         <p class="catalogStatus" id="catalogStatus" role="status" aria-live="polite"></p>
@@ -480,7 +487,7 @@ function parseGpx(text) {
     T[i] = i ? Math.max(tt, T[i - 1]) : 0;
   }
   if (hasEle) { const first = pts.find(p => isFinite(p.ele)).ele; for (let i = 0; i < n && !isFinite(pts[i].ele); i++) E[i] = first; }
-  const r = { D, E, T, LAT, LON, total: D[n - 1], hasTime, hasEle, synth: false };
+  const r = { D, E, T, LAT, LON, total: D[n - 1], hasTime, hasEle, rideDate: hasTime && isFinite(t0) ? new Date(t0).toISOString() : '', synth: false };
   let i = 0; while (i < n - 1 && D[i] < 8) i++; r.tMove = T[i];
   return r;
 }
@@ -1285,13 +1292,56 @@ function catalogFormatRide(r) {
   const km = (Number(r.distance_m || 0) / 1000).toFixed(1);
   return km + ' km · ' + Math.round(r.elevation_gain_m || 0) + ' m climbing';
 }
+function catalogSeasonFromDate(value) {
+  if (!value || !isFinite(Date.parse(value))) return 'unknown';
+  const month = new Date(value).getMonth() + 1;
+  return month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn';
+}
+function catalogSeasonLabel(value) {
+  const season = catalogSeasonFromDate(value);
+  if (season === 'unknown') return 'Season unknown';
+  const date = new Date(value);
+  return season[0].toUpperCase() + season.slice(1) + ' · ' + date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function catalogApplyFilters() {
+  const host = $('catalogList'); if (!host) return;
+  const q = ($('catalogSearch')?.value || '').trim().toLocaleLowerCase();
+  const difficulty = $('catalogDifficultyFilter')?.value || 'all';
+  const season = $('catalogSeasonFilter')?.value || 'all';
+  const sort = $('catalogSort')?.value || 'added-desc';
+  const cards = [...host.querySelectorAll('.catalogRide')];
+  const matches = cards.filter(card => {
+    const text = (card.dataset.title || '') + ' ' + (card.dataset.channel || '');
+    const score = Number(card.dataset.score || 0);
+    const category = score ? (score <= 2 ? 'easy' : score === 3 ? 'medium' : 'hard') : 'pending';
+    return (!q || text.includes(q)) && (difficulty === 'all' || category === difficulty) && (season === 'all' || (card.dataset.season || 'unknown') === season);
+  });
+  const dateValue = card => Date.parse(card.dataset.created || '') || 0;
+  matches.sort((a,b) => {
+    if (sort === 'name-asc') return (a.dataset.title || '').localeCompare(b.dataset.title || '');
+    if (sort === 'name-desc') return (b.dataset.title || '').localeCompare(a.dataset.title || '');
+    if (sort === 'added-asc') return dateValue(a) - dateValue(b);
+    if (sort === 'difficulty-asc' || sort === 'difficulty-desc') {
+      const av = Number(a.dataset.score || 99), bv = Number(b.dataset.score || 99);
+      return sort === 'difficulty-asc' ? av - bv : bv - av;
+    }
+    return dateValue(b) - dateValue(a);
+  });
+  for (const card of cards) card.hidden = true;
+  for (const card of matches) { card.hidden = false; host.append(card); }
+  const count = $('catalogCount'); if (count) count.textContent = matches.length + ' of ' + cards.length + ' rides';
+  if (!matches.length && cards.length) {
+    let empty = host.querySelector('.catalogFilterEmpty');
+    if (!empty) { empty = document.createElement('p'); empty.className = 'hint catalogFilterEmpty'; empty.textContent = 'No rides match these search and filter settings.'; host.append(empty); }
+  } else host.querySelector('.catalogFilterEmpty')?.remove();
+}
 function catalogRender() {
   const host = $('catalogList');
-  if (!catalogItems.length) { host.innerHTML = '<p class="hint">Your Catalog is empty. Inspect a YouTube video and add its GPX route above.</p>'; return; }
+  if (!catalogItems.length) { host.innerHTML = '<p class="hint">Your Catalog is empty. Inspect a YouTube video and add its GPX route above.</p>'; $('catalogCount').textContent = ''; return; }
   host.replaceChildren();
   const renderToken = (catalogRender.token = (catalogRender.token || 0) + 1);
   for (const ride of catalogItems) {
-    const item = document.createElement('div'); item.className = 'catalogRide';
+    const item = document.createElement('div'); item.className = 'catalogRide'; item.dataset.title = (ride.title || 'Untitled ride').toLocaleLowerCase(); item.dataset.channel = (ride.channel_name || '').toLocaleLowerCase(); item.dataset.created = ride.created_at || ''; item.dataset.season = 'unknown'; item.dataset.score = '';
     const img = document.createElement('img'); img.alt = ''; img.src = ride.thumbnail_url || ''; img.loading = 'lazy';
     const meta = document.createElement('div'); meta.className = 'meta';
     const title = document.createElement('strong'); title.textContent = ride.title || 'Untitled ride';
@@ -1359,10 +1409,12 @@ async function catalogLoadMiniPreview(ride, host, renderToken) {
       for(let i=0;i<count;i++){const idx=Math.round(i*(route.Es.length-1)/(count-1));elevPts.push([i/(count-1)*100,38-(route.Es[idx]-minE)/span*32]);}
     }
     const score=catalogRouteScore(route),category=score<=2?'easy':score===3?'medium':'hard';
+    const routeDate=route.rideDate || '';
+    const card=host.closest('.catalogRide'); if(card){card.dataset.score=String(score);card.dataset.season=catalogSeasonFromDate(routeDate);card.dataset.routeDate=routeDate;catalogApplyFilters();}
     const label=category==='easy'?'EASY':category==='medium'?'MEDIUM':'HARD';
     const badge='<span class="catalogMiniBadge '+category+'">'+label+' <span class="catalogMiniStars">'+'★'.repeat(score)+'☆'.repeat(5-score)+'</span></span>';
     const mapPanel=host.children[0],elevPanel=host.children[1];
-    mapPanel.innerHTML='<div class="catalogMiniLabel"><span>Route map</span>'+badge+'</div>'+catalogMiniSvg(mapPts,'#16b8f4');
+    mapPanel.innerHTML='<div class="catalogMiniLabel"><span>Route map</span>'+badge+'</div><div class="catalogMiniHint">'+catalogSeasonLabel(routeDate)+'</div>'+catalogMiniSvg(mapPts,'#16b8f4');
     elevPanel.innerHTML='<div class="catalogMiniLabel"><span>Elevation</span><span class="catalogMiniHint">'+(route.hasEle?Math.round(route.ascent)+' m up':'No elevation')+'</span></div>'+(route.hasEle?catalogMiniSvg(elevPts,'#f5b700',true):'<div class="catalogMiniHint">This GPX has no elevation data.</div>');
   } catch(e) {
     if(renderToken===catalogRender.token && host.isConnected)host.innerHTML='<div class="catalogMiniPanel"><div class="catalogMiniHint">Route preview unavailable</div></div><div class="catalogMiniPanel"><div class="catalogMiniHint">GPX preview could not be loaded</div></div>';
@@ -1580,6 +1632,8 @@ $('catalogInspectPlaylist').onclick = catalogInspectPlaylist;
 $('catalogPlaylistUrl').addEventListener('keydown', e => { if (e.key === 'Enter') catalogInspectPlaylist(); });
 $('catalogSave').onclick = catalogSave;
 $('catalogRefresh').onclick = catalogLoad;
+for (const id of ['catalogSearch','catalogDifficultyFilter','catalogSeasonFilter','catalogSort']) $(id)?.addEventListener('input', catalogApplyFilters);
+for (const id of ['catalogDifficultyFilter','catalogSeasonFilter','catalogSort']) $(id)?.addEventListener('change', catalogApplyFilters);
 if (!catalogReady) catalogSay('Catalog setup needed: configure Supabase URL and publishable key in Ridesync.');
 else {
   catalogClient.auth.getSession().then(({ data }) => catalogAuthUi(data.session));
