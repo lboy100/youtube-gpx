@@ -158,6 +158,36 @@ body.rfs #profile{cursor:crosshair}
  .barLabel{display:block;font-size:10px;line-height:1.1}
 }
 @media (orientation:portrait){body.rfs .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}body.rfs .second{top:auto;bottom:calc(126px + env(safe-area-inset-bottom));right:8px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:72%}body.rfs #profile{bottom:calc(116px + env(safe-area-inset-bottom))}}
+
+/* Live telemetry overlay */
+.videoWrap{overflow:hidden}
+.telemetryHud{position:absolute;z-index:5;left:12px;top:12px;right:12px;display:flex;align-items:flex-start;gap:10px;pointer-events:auto;filter:drop-shadow(0 3px 8px #0009)}
+.telemetryHud.hiddenHud{display:none}
+.hudGauges{display:flex;gap:8px;flex-wrap:wrap;max-width:min(76%,620px)}
+.hudGauge{width:clamp(82px,12vw,116px);aspect-ratio:1;border:1px solid #ffffff35;border-radius:50%;background:rgba(13,18,22,.78);backdrop-filter:blur(5px);display:grid;place-items:center;position:relative;color:#fff}
+.hudGauge svg{position:absolute;inset:7%;width:86%;height:86%;overflow:visible}
+.hudGauge .gValue{font:700 clamp(20px,3vw,30px)/1 var(--num);font-variant-numeric:tabular-nums;z-index:1;text-shadow:0 2px 4px #000}
+.hudGauge .gUnit{font:600 10px var(--num);color:#c6d0d5;z-index:1;margin-top:-17px}
+.hudGauge .gLabel{position:absolute;bottom:13%;font:600 10px var(--num);letter-spacing:.08em;text-transform:uppercase;color:#c6d0d5}
+.hudMap{width:clamp(100px,17vw,160px);aspect-ratio:1;border:1px solid #ffffff35;border-radius:12px;background:rgba(13,18,22,.78);backdrop-filter:blur(5px);padding:7px;pointer-events:none;margin-left:auto}
+.hudMap svg{width:100%;height:100%;display:block}
+.hudReadouts{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end;margin-top:8px}
+.hudChip{background:rgba(13,18,22,.82);border:1px solid #ffffff30;border-radius:7px;padding:4px 8px;color:#fff;font:600 13px var(--num);white-space:nowrap}
+.hudChip small{color:#b7c1c7;font:500 9px system-ui;display:block;text-transform:uppercase;letter-spacing:.06em}
+.hudGauge.off,.hudMap.off{display:none}
+.hudControls{display:flex;gap:8px;flex-wrap:wrap}
+.hudSettings{display:grid;gap:10px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--panel)}
+.hudSettings .check{min-height:32px}
+@media(max-width:600px){
+ .telemetryHud{left:6px;right:6px;top:6px;gap:5px}
+ .hudGauges{gap:4px;max-width:100%;flex:1}
+ .hudGauge{width:clamp(64px,18vw,88px)}
+ .hudGauge .gLabel{font-size:8px}
+ .hudGauge .gUnit{font-size:8px;margin-top:-12px}
+ .hudMap{width:82px;padding:4px;border-radius:8px}
+ .hudReadouts{display:none}
+}
+
 </style>
 </head>
 <body>
@@ -166,6 +196,16 @@ body.rfs #profile{cursor:crosshair}
     <div class="videoWrap">
       <div id="player"></div>
       <div class="empty" id="videoEmpty">Paste a YouTube link under Ride setup to load the video.</div>
+      <div class="telemetryHud" id="telemetryHud" aria-live="off">
+        <div class="hudGauges" id="hudGauges">
+          <div class="hudGauge" data-gauge="speed"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="gTrack" d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#ffffff30" stroke-width="7" stroke-linecap="round"/><path class="gArc" d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#FFC629" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 250"/><g class="gNeedle" transform="rotate(-135 50 50)"><path d="M50 50 L50 18" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#FFC629"/></g></svg><span class="gValue" id="hudSpeed">–</span><span class="gUnit">km/h</span><span class="gLabel">Speed</span></div>
+          <div class="hudGauge" data-gauge="power"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#ffffff30" stroke-width="7" stroke-linecap="round"/><path class="gArc" d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#EA6A55" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 250"/><g class="gNeedle" transform="rotate(-135 50 50)"><path d="M50 50 L50 18" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#EA6A55"/></g></svg><span class="gValue" id="hudPower">–</span><span class="gUnit">watts</span><span class="gLabel">Power</span></div>
+          <div class="hudGauge" data-gauge="hr"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#ffffff30" stroke-width="7" stroke-linecap="round"/><path class="gArc" d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#EA6A55" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 250"/><g class="gNeedle" transform="rotate(-135 50 50)"><path d="M50 50 L50 18" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#EA6A55"/></g></svg><span class="gValue" id="hudHr">–</span><span class="gUnit">bpm</span><span class="gLabel">Heart rate</span></div>
+          <div class="hudGauge" data-gauge="cad"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#ffffff30" stroke-width="7" stroke-linecap="round"/><path class="gArc" d="M18 72 A39 39 0 1 1 82 72" fill="none" stroke="#62C17E" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 250"/><g class="gNeedle" transform="rotate(-135 50 50)"><path d="M50 50 L50 18" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#62C17E"/></g></svg><span class="gValue" id="hudCad">–</span><span class="gUnit">rpm</span><span class="gLabel">Cadence</span></div>
+        </div>
+        <div class="hudMap" id="hudMap"><svg id="hudRouteMap" viewBox="0 0 120 120" role="img" aria-label="Live position on route"><path id="hudRoutePath" d="" fill="none" stroke="#FFC629" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle id="hudMapDot" cx="60" cy="60" r="5" fill="#fff" stroke="#FFC629" stroke-width="3"/></svg></div>
+        <div class="hudReadouts"><span class="hudChip"><small>Distance</small><span id="hudDist">0.0 km</span></span><span class="hudChip"><small>Elevation</small><span id="hudEle">– m</span></span><span class="hudChip"><small>Gradient</small><span id="hudGrade">–%</span></span><span class="hudChip"><small>Climbing</small><span id="hudClimb">– m</span></span></div>
+      </div>
     </div>
     <canvas id="profile" aria-label="Elevation profile of the route. Touch or drag to inspect a point."></canvas>
     <div class="inspect" id="inspect" hidden>
@@ -377,6 +417,13 @@ body.rfs #profile{cursor:crosshair}
         <div class="field"><label for="testSpeed">Test speed without QZ (km/h)</label><input type="range" id="testSpeed" min="0" max="60" step="1" value="0">
           <p class="hint">Only used while QZ isn’t connected. Lets you check the video speed-up and slow-down at your desk.</p></div>
       </div>
+      <div class="hudSettings" id="hudSettings">
+        <strong>Live telemetry overlay</strong>
+        <p class="hint">A live on-video dashboard driven by the same route position and QZ telemetry as Ridesync. It does not create a second playback clock.</p>
+        <label class="check"><input type="checkbox" id="hudEnabled"> Show live HUD over video</label>
+        <div class="row"><label class="check"><input type="checkbox" id="hudSpeedOn" checked> Speed</label><label class="check"><input type="checkbox" id="hudPowerOn" checked> Power</label><label class="check"><input type="checkbox" id="hudHrOn" checked> Heart rate</label><label class="check"><input type="checkbox" id="hudCadOn" checked> Cadence</label><label class="check"><input type="checkbox" id="hudMapOn" checked> Route map</label><label class="check"><input type="checkbox" id="hudReadoutsOn" checked> Route stats</label></div>
+        <p class="hint">Drag the overlay to reposition it. Layout and visibility are saved on this device.</p>
+      </div>
     </details>
 
     <details id="logbox">
@@ -439,7 +486,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const fmtTime = s => { const sg = s < 0 ? '−' : ''; s = Math.abs(s); const m = Math.floor(s / 60); return sg + m + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
 
 /* ---------- settings ---------- */
-const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {}, loops: {}, lapTarget: 0, icuId: '', icuKey: '', icuAuto: false, icuVirtual: true, icuMap: true, demoSync: false };
+const cfg = { url: '', mode: 'follow', maxUp: 14, maxDown: -8, strength: 100, smooth: 40, pauseStopped: true, starts: {}, loops: {}, lapTarget: 0, icuId: '', icuKey: '', icuAuto: false, icuVirtual: true, icuMap: true, demoSync: false, hudEnabled: true, hudSpeedOn: true, hudPowerOn: true, hudHrOn: true, hudCadOn: true, hudMapOn: true, hudReadoutsOn: true, hudX: 12, hudY: 12 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('ridesync') || '{}')); } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('ridesync', JSON.stringify(cfg)); } catch (e) {} };
 
@@ -688,7 +735,8 @@ async function connectQz(all) {
     log('Connecting to ' + (dev.name || 'device') + '…'); setQzUi('Connecting…', false);
     await attach(dev); log('Connected to ' + (dev.name || 'device') + '.'); say('QZ connected.', 3000); setQzUi('QZ connected', true);
   } catch (err) {
-    qz.connected = false; setQzUi('Connect QZ', false);
+    qz.connected = false; setupHud();
+setQzUi('Connect QZ', false);
     if (err.name === 'NotFoundError' && /service|characteristic/i.test(err.message)) say('That device doesn’t offer the Bluetooth fitness-machine service. In QZ, turn on the virtual bike and try again.', 12000, true);
     else if (err.name === 'NotFoundError') say('No device chosen. If QZ didn’t appear, use “Show all devices” under Ride setup.', 10000, true);
     else if (/permissions policy|not allowed|disallowed/i.test(err.message)) say('Chrome blocked Bluetooth for this page. Open Ridesync’s own address in a Chrome tab (not inside a preview or another app), then try again.', 15000, true);
@@ -1073,6 +1121,79 @@ function tick() {
 }
 
 /* ---------- display ---------- */
+
+/* ---------- live telemetry HUD ---------- */
+const hudKeys = ['speed','power','hr','cad','map','readouts'];
+function setupHud(){
+  const ids={hudEnabled:'hudEnabled',hudSpeedOn:'hudSpeedOn',hudPowerOn:'hudPowerOn',hudHrOn:'hudHrOn',hudCadOn:'hudCadOn',hudMapOn:'hudMapOn',hudReadoutsOn:'hudReadoutsOn'};
+  for(const [id,key] of Object.entries(ids)){
+    const el=$(id); if(!el)continue; el.checked=!!cfg[key];
+    el.addEventListener('change',()=>{cfg[key]=el.checked;saveCfg();applyHudVisibility();});
+  }
+  applyHudVisibility();
+  const hud=$('telemetryHud');
+  let drag=null;
+  hud.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button,input,select'))return;
+    const r=hud.getBoundingClientRect(); drag={x:e.clientX-r.left,y:e.clientY-r.top};
+    hud.setPointerCapture(e.pointerId);
+  });
+  hud.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const wrap=$('.videoWrap'),r=wrap.getBoundingClientRect();
+    const x=clamp(e.clientX-r.left-drag.x,0,Math.max(0,r.width-hud.offsetWidth));
+    const y=clamp(e.clientY-r.top-drag.y,0,Math.max(0,r.height-hud.offsetHeight));
+    hud.style.left=x+'px';hud.style.top=y+'px';hud.style.right='auto';
+    cfg.hudX=x;cfg.hudY=y;
+  });
+  const stop=()=>{if(drag){drag=null;saveCfg();}};
+  hud.addEventListener('pointerup',stop);hud.addEventListener('pointercancel',stop);
+  if(Number.isFinite(cfg.hudX))hud.style.left=cfg.hudX+'px';
+  if(Number.isFinite(cfg.hudY))hud.style.top=cfg.hudY+'px';
+}
+function applyHudVisibility(){
+  $('telemetryHud').classList.toggle('hiddenHud',!cfg.hudEnabled);
+  for(const [key,on] of [['speed','hudSpeedOn'],['power','hudPowerOn'],['hr','hudHrOn'],['cad','hudCadOn']]){
+    const el=document.querySelector('[data-gauge="'+key+'"]');if(el)el.classList.toggle('off',!cfg[on]);
+  }
+  $('hudMap').classList.toggle('off',!cfg.hudMapOn);
+  $('telemetryHud').querySelector('.hudReadouts').style.display=cfg.hudReadoutsOn?'flex':'none';
+}
+function setGauge(key,value,max){
+  const card=document.querySelector('[data-gauge="'+key+'"]');if(!card)return;
+  const valid=value!=null&&Number.isFinite(Number(value));
+  card.querySelector('.gValue').textContent=valid?Math.round(Number(value)): '–';
+  const pct=valid?clamp(Number(value)/max,0,1):0, circumference=184;
+  card.querySelector('.gArc').setAttribute('stroke-dasharray',(pct*circumference)+' '+circumference);
+  card.querySelector('.gNeedle').setAttribute('transform','rotate('+(-135+pct*270)+' 50 50)');
+}
+function updateHud(dVid,speed,power,cad,hr,grade){
+  if(!cfg.hudEnabled)return;
+  setGauge('speed',speed,60);setGauge('power',power,500);setGauge('hr',hr,200);setGauge('cad',cad,120);
+  $('hudDist').textContent=(dVid/1000).toFixed(1)+' km';
+  $('hudGrade').textContent=(grade>=0?'+':'')+grade.toFixed(1)+'%';
+  if(R&&R.E?.length){
+    const k=clamp(Math.round(dVid/STEP),0,R.E.length-1);
+    $('hudEle').textContent=Math.round(R.E[k])+' m';
+    $('hudClimb').textContent=Math.round(R.ascent||0)+' m';
+  }else{$('hudEle').textContent='– m';$('hudClimb').textContent='– m';}
+  drawHudMap(dVid);
+}
+function drawHudMap(dVid){
+  const path=$('hudRoutePath'),dot=$('hudMapDot');
+  if(!R||!R.LAT?.length){path.setAttribute('d','');dot.setAttribute('visibility','hidden');return;}
+  const lat=R.LAT,lon=R.LON,n=lat.length,step=Math.max(1,Math.floor(n/220));
+  let minLat=Infinity,maxLat=-Infinity,minLon=Infinity,maxLon=-Infinity;
+  for(let i=0;i<n;i+=step){minLat=Math.min(minLat,lat[i]);maxLat=Math.max(maxLat,lat[i]);minLon=Math.min(minLon,lon[i]);maxLon=Math.max(maxLon,lon[i]);}
+  const dx=Math.max(1e-8,maxLon-minLon),dy=Math.max(1e-8,maxLat-minLat),scale=Math.min(104/dx,104/dy);
+  const ox=(120-dx*scale)/2,oy=(120-dy*scale)/2;
+  const xy=i=>[ox+(lon[i]-minLon)*scale,120-(oy+(lat[i]-minLat)*scale)];
+  let d='';for(let i=0;i<n;i+=step){const [x,y]=xy(i);d+=(d?' L':'M')+x.toFixed(1)+' '+y.toFixed(1);}
+  if((n-1)%step!==0){const [x,y]=xy(n-1);d+=' L'+x.toFixed(1)+' '+y.toFixed(1);}
+  path.setAttribute('d',d);
+  const k=clamp(Math.round(dVid/STEP),0,n-1),[x,y]=xy(k);dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('visibility','visible');
+}
+
 function render(dVid, vRider, errM, rate, tv) {
   const follow = cfg.mode === 'follow', showUser = ride.running && !ride.paused && follow;
   const speedShown = ride.demo ? sim.speed : (qz.connected ? qz.speed : +$('testSpeed').value);
@@ -1090,6 +1211,7 @@ function render(dVid, vRider, errM, rate, tv) {
   const abs = Math.abs(g).toFixed(1), txt = g < -0.05 ? '−' + abs : abs;
   const gn = $('gradeNum'); gn.textContent = txt; gn.classList.toggle('long', txt.length >= 5);
   const sg = $('sign'); sg.classList.toggle('down', g <= -0.5); sg.classList.toggle('flat', Math.abs(g) < 0.5);
+  updateHud(dVid, speedShown, src && src.power != null ? src.power : null, src && src.cad != null ? src.cad : null, src && src.hr != null ? src.hr : null, g);
   if (virtual) $('videoEmpty').textContent = 'Demo without a video\n' + fmtTime(tv) + ' on the simulated clock';
   if (performance.now() > msgUntil) { $('msg').textContent = hint(); $('msg').classList.remove('warn'); }
   drawProfile(dVid); updateInspect(); updateLapRow();
