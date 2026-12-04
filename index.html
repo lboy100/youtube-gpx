@@ -83,10 +83,19 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 .dot.on{background:var(--ok)}
 
 .catalogAuth{display:grid;grid-template-columns:1fr 1fr;gap:8px}.catalogAuth input{min-width:0}
-.catalogRide{display:grid;grid-template-columns:112px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.catalogRide{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
 .catalogRide img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--panel)}
 .catalogRide .meta{min-width:0}.catalogRide .meta strong{display:block;overflow-wrap:anywhere}.catalogRide .meta small{display:block;color:var(--muted);font-size:12px}
 .catalogRide .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.catalogRide .actions .btn{min-height:38px;padding:5px 9px;font-size:13px}
+.catalogRidePreview{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+.catalogMiniPanel{min-width:0;padding:7px 8px;background:var(--panel);border:1px solid var(--rule);border-radius:9px}
+.catalogMiniLabel{display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:4px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.catalogMiniPanel svg{display:block;width:100%;height:43px;overflow:visible}
+.catalogMiniBadge{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.03em;white-space:nowrap}
+.catalogMiniBadge.easy{background:#1d5638;color:#a8f0c2}.catalogMiniBadge.medium{background:#66501b;color:#ffe08a}.catalogMiniBadge.hard{background:#682d2d;color:#ffb0a7}
+.catalogMiniStars{font-size:10px;letter-spacing:0}
+.catalogMiniHint{font-size:10px;color:var(--muted);line-height:1.3}
+@media(max-width:520px){.catalogRide{grid-template-columns:84px minmax(0,1fr);}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogRidePreview{grid-column:1/-1}}
 .catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}.catalogPlaylist{display:grid;gap:9px}.catalogPlaylistItem{display:grid;grid-template-columns:64px 1fr auto;gap:9px;align-items:center;padding:9px;background:var(--panel);border-radius:9px}.catalogPlaylistItem img{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.catalogPlaylistItem .meta{min-width:0}.catalogPlaylistItem strong{display:block;font-size:13px}.catalogPlaylistItem small{display:block;color:var(--muted);font-size:12px}.catalogPlaylistLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.catalogPlaylistLinks a{font-size:12px;color:var(--down)}
 .profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.profileGrid .field{min-width:0}.zoneList{display:grid;gap:6px}.zoneRow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:7px 9px;background:var(--panel);border-radius:8px;font-size:13px}.zoneSwatch{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--sign)}.readiness{padding:10px 12px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .readiness .meta{font-size:12px;color:var(--muted);letter-spacing:.08em;font-weight:700}
@@ -1280,6 +1289,7 @@ function catalogRender() {
   const host = $('catalogList');
   if (!catalogItems.length) { host.innerHTML = '<p class="hint">Your Catalog is empty. Inspect a YouTube video and add its GPX route above.</p>'; return; }
   host.replaceChildren();
+  const renderToken = (catalogRender.token = (catalogRender.token || 0) + 1);
   for (const ride of catalogItems) {
     const item = document.createElement('div'); item.className = 'catalogRide';
     const img = document.createElement('img'); img.alt = ''; img.src = ride.thumbnail_url || ''; img.loading = 'lazy';
@@ -1295,7 +1305,67 @@ function catalogRender() {
       try { await catalogRequest('/api/catalog/' + encodeURIComponent(ride.id), { method: 'DELETE' }); catalogSay('Ride deleted.'); await catalogLoad(); }
       catch (e) { catalogSay(e.message, true); }
     };
-    actions.append(load, remove); item.append(img, meta, actions); host.append(item);
+    actions.append(load, remove);
+
+    const previews = document.createElement('div'); previews.className = 'catalogRidePreview';
+    previews.innerHTML = '<div class="catalogMiniPanel"><div class="catalogMiniLabel"><span>Route map</span><span class="catalogMiniHint">Preview</span></div><div class="catalogMiniHint">Loading route…</div></div><div class="catalogMiniPanel"><div class="catalogMiniLabel"><span>Elevation</span><span class="catalogMiniHint">Profile</span></div><div class="catalogMiniHint">Loading profile…</div></div>';
+    item.append(img, meta, actions, previews); host.append(item);
+    catalogLoadMiniPreview(ride, previews, renderToken);
+  }
+}
+function catalogMiniSvg(points, stroke, fillArea=false) {
+  if (!points || points.length < 2) return '';
+  const poly = points.map(p => p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const area = fillArea ? '<polygon points="0,40 '+poly+' 100,40" fill="currentColor" opacity=".12"/>' : '';
+  return '<svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">'+area+'<polyline points="'+poly+'" fill="none" stroke="'+stroke+'" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+}
+function catalogRouteScore(route) {
+  const km=route.total/1000, ascent=route.hasEle?route.ascent:0;
+  const mass=(Number(riderProfile.rider_weight_kg)||0)+(Number(riderProfile.bike_weight_kg)||0);
+  const ftp=Number(riderProfile.ftp)||0;
+  let steep=0,maxGrade=0;
+  if(route.hasEle&&route.G){for(let i=0;i<route.G.length;i++){const g=route.G[i];maxGrade=Math.max(maxGrade,g);if(g>=6)steep+=STEP/1000;}}
+  const wkg=ftp>0&&Number(riderProfile.rider_weight_kg)>0?ftp/Number(riderProfile.rider_weight_kg):null;
+  let raw=(km/50)+(ascent/900)+(steep/8)+(maxGrade>10?0.2:0);
+  if(wkg)raw*=clamp(3.1/wkg,0.68,1.55);
+  if(mass>0)raw*=clamp(mass/85,0.75,1.3);
+  return raw<0.9?1:raw<1.7?2:raw<2.6?3:raw<3.7?4:5;
+}
+async function catalogLoadMiniPreview(ride, host, renderToken) {
+  try {
+    const data=await catalogRequest('/api/catalog/'+encodeURIComponent(ride.id)+'/gpx');
+    const response=await fetch(data.url);
+    if(!response.ok)throw new Error('GPX unavailable');
+    const text=await response.text();
+    const previousRoute=R;
+    let route;
+    try { R=parseGpx(text); buildGrid(); route=R; }
+    finally { R=previousRoute; }
+    if(renderToken!==catalogRender.token || !host.isConnected)return;
+    const mapPts=[];
+    const stride=Math.max(1,Math.floor(route.LAT.length/90));
+    let latMin=Infinity,latMax=-Infinity,lonMin=Infinity,lonMax=-Infinity;
+    for(let i=0;i<route.LAT.length;i++){latMin=Math.min(latMin,route.LAT[i]);latMax=Math.max(latMax,route.LAT[i]);lonMin=Math.min(lonMin,route.LON[i]);lonMax=Math.max(lonMax,route.LON[i]);}
+    const latSpan=Math.max(1e-9,latMax-latMin),lonSpan=Math.max(1e-9,lonMax-lonMin);
+    for(let i=0;i<route.LAT.length;i+=stride)mapPts.push([5+(route.LON[i]-lonMin)/lonSpan*90,4+(1-(route.LAT[i]-latMin)/latSpan)*34]);
+    if(mapPts.length<2)mapPts.push([95,38]);
+    if(mapPts[mapPts.length-1][0]!==mapPts[0][0]||mapPts[mapPts.length-1][1]!==mapPts[0][1])mapPts.push([5+(route.LON[route.LON.length-1]-lonMin)/lonSpan*90,4+(1-(route.LAT[route.LAT.length-1]-latMin)/latSpan)*34]);
+    const elevPts=[];
+    if(route.hasEle){
+      const count=Math.min(100,route.Es.length);
+      let minE=Infinity,maxE=-Infinity;
+      for(let i=0;i<route.Es.length;i++){minE=Math.min(minE,route.Es[i]);maxE=Math.max(maxE,route.Es[i]);}
+      const span=Math.max(1,maxE-minE);
+      for(let i=0;i<count;i++){const idx=Math.round(i*(route.Es.length-1)/(count-1));elevPts.push([i/(count-1)*100,38-(route.Es[idx]-minE)/span*32]);}
+    }
+    const score=catalogRouteScore(route),category=score<=2?'easy':score===3?'medium':'hard';
+    const label=category==='easy'?'EASY':category==='medium'?'MEDIUM':'HARD';
+    const badge='<span class="catalogMiniBadge '+category+'">'+label+' <span class="catalogMiniStars">'+'★'.repeat(score)+'☆'.repeat(5-score)+'</span></span>';
+    const mapPanel=host.children[0],elevPanel=host.children[1];
+    mapPanel.innerHTML='<div class="catalogMiniLabel"><span>Route map</span>'+badge+'</div>'+catalogMiniSvg(mapPts,'#16b8f4');
+    elevPanel.innerHTML='<div class="catalogMiniLabel"><span>Elevation</span><span class="catalogMiniHint">'+(route.hasEle?Math.round(route.ascent)+' m up':'No elevation')+'</span></div>'+(route.hasEle?catalogMiniSvg(elevPts,'#f5b700',true):'<div class="catalogMiniHint">This GPX has no elevation data.</div>');
+  } catch(e) {
+    if(renderToken===catalogRender.token && host.isConnected)host.innerHTML='<div class="catalogMiniPanel"><div class="catalogMiniHint">Route preview unavailable</div></div><div class="catalogMiniPanel"><div class="catalogMiniHint">GPX preview could not be loaded</div></div>';
   }
 }
 async function catalogLoad() {
