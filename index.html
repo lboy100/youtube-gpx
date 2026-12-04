@@ -87,7 +87,7 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 .catalogRide img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--panel)}
 .catalogRide .meta{min-width:0}.catalogRide .meta strong{display:block;overflow-wrap:anywhere}.catalogRide .meta small{display:block;color:var(--muted);font-size:12px}
 .catalogRide .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.catalogRide .actions .btn{min-height:38px;padding:5px 9px;font-size:13px}
-.catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}
+.catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}.catalogPlaylist{display:grid;gap:9px}.catalogPlaylistItem{display:grid;grid-template-columns:64px 1fr auto;gap:9px;align-items:center;padding:9px;background:var(--panel);border-radius:9px}.catalogPlaylistItem img{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.catalogPlaylistItem .meta{min-width:0}.catalogPlaylistItem strong{display:block;font-size:13px}.catalogPlaylistItem small{display:block;color:var(--muted);font-size:12px}.catalogPlaylistLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.catalogPlaylistLinks a{font-size:12px;color:var(--down)}
 @media(max-width:520px){.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
 
 @media (min-width:760px) and (orientation:landscape){
@@ -196,7 +196,9 @@ body.rfs #profile{cursor:crosshair}
         </div>
         <div id="catalogSignedIn" hidden>
           <div class="row" style="justify-content:space-between"><span class="hint" id="catalogUser"></span><button class="btn small" id="catalogSignOut">Sign out</button></div>
-          <div class="field"><label for="catalogYoutube">Add YouTube video</label><div class="row"><input type="text" id="catalogYoutube" placeholder="Paste YouTube URL…" style="flex:1;min-width:0"><button class="btn" id="catalogInspect">Inspect</button></div></div>
+          <div class="field"><label for="catalogYoutube">Add YouTube video</label><div class="row"><input type="text" id="catalogYoutube" placeholder="Paste YouTube video URL…" style="flex:1;min-width:0"><button class="btn" id="catalogInspect">Inspect</button></div></div>
+          <div class="field"><label for="catalogPlaylistUrl">Import YouTube playlist</label><div class="row"><input type="text" id="catalogPlaylistUrl" placeholder="Paste YouTube playlist URL…" style="flex:1;min-width:0"><button class="btn" id="catalogInspectPlaylist">Inspect playlist</button></div><p class="hint">Ridesync checks each video's description for supported route providers. Select a video below to attach its GPX.</p></div>
+          <div id="catalogPlaylistResults" class="catalogPlaylist" hidden></div>
           <div id="catalogPreview" hidden>
             <p class="hint" id="catalogVideoInfo"></p>
             <div class="field"><label>Detected links in description</label><div id="catalogLinks" class="catalogLinks"></div><div id="catalogProviderHelp" class="hint" hidden></div></div>
@@ -1179,40 +1181,105 @@ function catalogShowProviderHelp(link, openProvider) {
   help.textContent = '';
 }
 
+const CATALOG_SUPPORTED_SOURCES = new Set(['komoot','strava','ridewithgps','wikiloc','garmin','direct-gpx']);
+function catalogLinkLabel(link) {
+  const source = String(link.source || '').toLowerCase();
+  let path = '';
+  try { path = new URL(link.url).pathname.toLowerCase(); } catch {}
+  if (source === 'komoot') return 'Komoot route';
+  if (source === 'strava') return path.startsWith('/activities/') ? 'Strava activity' : 'Strava route';
+  if (source === 'ridewithgps') return 'Ride with GPS route';
+  if (source === 'wikiloc') return 'Wikiloc route';
+  if (source === 'garmin') return 'Garmin route';
+  if (source === 'direct-gpx') return 'GPX file';
+  return 'Route link';
+}
+function catalogRenderDetectedLinks(links) {
+  const host = $('catalogLinks'); host.replaceChildren();
+  const supported = (links || []).filter(link => CATALOG_SUPPORTED_SOURCES.has(String(link.source || '').toLowerCase()));
+  if (!supported.length) {
+    host.textContent = 'No supported route links detected in this description.';
+    return supported;
+  }
+  for (const link of supported) {
+    const row = document.createElement('div'); row.className = 'catalogLink';
+    const a = document.createElement('a'); a.href = link.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = catalogLinkLabel(link); a.title = link.url;
+    const use = document.createElement('button'); use.className = 'btn small'; use.textContent = 'Use';
+    use.onclick = () => {
+      $('catalogRouteUrl').value = link.url;
+      if ([...$('catalogRouteSource').options].some(o => o.value === link.source)) $('catalogRouteSource').value = link.source;
+      catalogShowProviderHelp(link, true);
+    };
+    row.append(a, use); host.append(row);
+  }
+  return supported;
+}
+function catalogSelectVideo(video) {
+  catalogPending = video;
+  $('catalogVideoInfo').textContent = video.title + ' · ' + video.channel_name;
+  const supported = catalogRenderDetectedLinks(video.links || []);
+  $('catalogPreview').hidden = false;
+  $('catalogRouteUrl').value = '';
+  $('catalogRouteSource').value = 'manual';
+  const preferred = supported[0];
+  if (preferred) {
+    $('catalogRouteUrl').value = preferred.url;
+    $('catalogRouteSource').value = [...$('catalogRouteSource').options].some(o => o.value === preferred.source) ? preferred.source : 'manual';
+    catalogShowProviderHelp(preferred, false);
+  } else {
+    $('catalogProviderHelp').hidden = true;
+    $('catalogProviderHelp').textContent = '';
+  }
+  $('catalogGpx').value = '';
+  $('catalogPreview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  catalogSay('Video selected. Choose its GPX file and save the pairing.');
+}
 async function catalogInspect() {
   const url = $('catalogYoutube').value.trim();
   if (!url) return catalogSay('Paste a YouTube URL first.', true);
   $('catalogInspect').disabled = true; catalogSay('Inspecting video description…');
   try {
-    catalogPending = await catalogRequest('/api/youtube/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
-    $('catalogVideoInfo').textContent = catalogPending.title + ' · ' + catalogPending.channel_name;
-    const links = $('catalogLinks'); links.replaceChildren();
-    if (!catalogPending.links.length) links.textContent = 'No route links detected in the description.';
-    for (const link of catalogPending.links) {
-      const row = document.createElement('div'); row.className = 'catalogLink';
-      const label = document.createElement('strong'); label.textContent = link.source;
-      const a = document.createElement('a'); a.href = link.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = link.url;
-      const use = document.createElement('button'); use.className = 'btn small'; use.textContent = 'Use';
-      use.onclick = () => {
-        $('catalogRouteUrl').value = link.url;
-        if ([...$('catalogRouteSource').options].some(o => o.value === link.source)) $('catalogRouteSource').value = link.source;
-        catalogShowProviderHelp(link, true);
-      };
-      row.append(label, a, use); links.append(row);
-    }
-    $('catalogPreview').hidden = false; $('catalogRouteUrl').value = '';
-    const preferred = catalogPending.links.find(x => x.source !== 'other');
-    if (preferred) {
-      $('catalogRouteUrl').value = preferred.url;
-      $('catalogRouteSource').value = [...$('catalogRouteSource').options].some(o => o.value === preferred.source) ? preferred.source : 'manual';
-      catalogShowProviderHelp(preferred, false);
-    } else {
-      $('catalogProviderHelp').hidden = true;
-      $('catalogProviderHelp').textContent = '';
-    }
-    catalogSay('Video found. Choose its GPX file and save the pairing.');
+    const video = await catalogRequest('/api/youtube/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    catalogSelectVideo(video);
   } catch (e) { catalogSay(e.message, true); }
   finally { $('catalogInspect').disabled = false; }
+}
+function catalogRenderPlaylist(data) {
+  const host = $('catalogPlaylistResults'); host.replaceChildren();
+  const items = data.items || [];
+  if (!items.length) { host.textContent = 'No videos were returned for this playlist.'; host.hidden = false; return; }
+  for (const video of items) {
+    const row = document.createElement('div'); row.className = 'catalogPlaylistItem';
+    const img = document.createElement('img'); img.src = video.thumbnail_url || ''; img.alt = ''; img.loading = 'lazy';
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const title = document.createElement('strong'); title.textContent = video.title || 'Untitled video';
+    const small = document.createElement('small'); small.textContent = video.channel_name || 'YouTube';
+    const links = document.createElement('div'); links.className = 'catalogPlaylistLinks';
+    const supported = (video.links || []).filter(link => CATALOG_SUPPORTED_SOURCES.has(String(link.source || '').toLowerCase()));
+    if (supported.length) {
+      for (const link of supported) {
+        const a = document.createElement('a'); a.href = link.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = catalogLinkLabel(link); a.title = link.url; links.append(a);
+      }
+    } else {
+      const none = document.createElement('small'); none.textContent = 'No supported route link'; links.append(none);
+    }
+    meta.append(title, small, links);
+    const select = document.createElement('button'); select.className = 'btn small'; select.textContent = 'Select'; select.onclick = () => catalogSelectVideo(video);
+    row.append(img, meta, select); host.append(row);
+  }
+  host.hidden = false;
+  catalogSay('Playlist inspected: ' + items.length + ' videos.' + (data.truncated ? ' Showing the first 200 entries; playlist was truncated.' : '') + ' Select a video to attach its GPX.');
+}
+async function catalogInspectPlaylist() {
+  const url = $('catalogPlaylistUrl').value.trim();
+  if (!url) return catalogSay('Paste a YouTube playlist URL first.', true);
+  const button = $('catalogInspectPlaylist'); button.disabled = true;
+  $('catalogPlaylistResults').hidden = true; catalogSay('Inspecting playlist and video descriptions…');
+  try {
+    const data = await catalogRequest('/api/youtube/playlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    catalogRenderPlaylist(data);
+  } catch (e) { catalogSay(e.message, true); }
+  finally { button.disabled = false; }
 }
 async function catalogSave() {
   if (!catalogPending) return catalogSay('Inspect a YouTube video first.', true);
@@ -1274,6 +1341,8 @@ $('catalogSignUp').onclick = async () => {
 $('catalogSignOut').onclick = async () => { if (catalogClient) await catalogClient.auth.signOut(); catalogAuthUi(null); catalogItems = []; $('catalogList').textContent = 'Sign in to view your Catalog.'; catalogSay('Signed out.'); };
 $('catalogInspect').onclick = catalogInspect;
 $('catalogYoutube').addEventListener('keydown', e => { if (e.key === 'Enter') catalogInspect(); });
+$('catalogInspectPlaylist').onclick = catalogInspectPlaylist;
+$('catalogPlaylistUrl').addEventListener('keydown', e => { if (e.key === 'Enter') catalogInspectPlaylist(); });
 $('catalogSave').onclick = catalogSave;
 $('catalogRefresh').onclick = catalogLoad;
 if (!catalogReady) catalogSay('Catalog setup needed: configure Supabase URL and publishable key in Ridesync.');
