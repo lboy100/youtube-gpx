@@ -88,7 +88,13 @@ pre{margin:0;max-height:240px;overflow:auto;background:var(--panel);border-radiu
 .catalogRide .meta{min-width:0}.catalogRide .meta strong{display:block;overflow-wrap:anywhere}.catalogRide .meta small{display:block;color:var(--muted);font-size:12px}
 .catalogRide .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.catalogRide .actions .btn{min-height:38px;padding:5px 9px;font-size:13px}
 .catalogStatus{font-size:13px;color:var(--muted);min-height:18px}.catalogLinks{display:grid;gap:7px}.catalogLink{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:8px;background:var(--panel);border-radius:8px;font-size:13px}.catalogLink a{color:var(--down);overflow-wrap:anywhere}.catalogPlaylist{display:grid;gap:9px}.catalogPlaylistItem{display:grid;grid-template-columns:64px 1fr auto;gap:9px;align-items:center;padding:9px;background:var(--panel);border-radius:9px}.catalogPlaylistItem img{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}.catalogPlaylistItem .meta{min-width:0}.catalogPlaylistItem strong{display:block;font-size:13px}.catalogPlaylistItem small{display:block;color:var(--muted);font-size:12px}.catalogPlaylistLinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.catalogPlaylistLinks a{font-size:12px;color:var(--down)}
-.profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.profileGrid .field{min-width:0}.zoneList{display:grid;gap:6px}.zoneRow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:7px 9px;background:var(--panel);border-radius:8px;font-size:13px}.zoneSwatch{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--sign)}.readiness{padding:12px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;display:grid;gap:6px}.readiness .score{font:700 28px var(--num)}.readiness .meta{font-size:13px;color:var(--muted)}@media(max-width:520px){.profileGrid{grid-template-columns:1fr 1fr}.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
+.profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.profileGrid .field{min-width:0}.zoneList{display:grid;gap:6px}.zoneRow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;padding:7px 9px;background:var(--panel);border-radius:8px;font-size:13px}.zoneSwatch{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--sign)}.readiness{padding:10px 12px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.readiness .meta{font-size:12px;color:var(--muted);letter-spacing:.08em;font-weight:700}
+.readinessBadge{display:inline-flex;align-items:center;gap:9px;padding:7px 12px;border-radius:999px;font:700 16px/1 var(--num);letter-spacing:.04em}
+.readinessBadge.easy{background:#1d5638;color:#a8f0c2}
+.readinessBadge.medium{background:#66501b;color:#ffe08a}
+.readinessBadge.hard{background:#682d2d;color:#ffb0a7}
+.readinessStars{font:700 17px/1 system-ui,sans-serif;letter-spacing:1px}@media(max-width:520px){.profileGrid{grid-template-columns:1fr 1fr}.catalogRide{grid-template-columns:84px 1fr}.catalogRide img{width:84px}.catalogRide .actions{grid-column:1/-1;justify-content:flex-start}.catalogAuth{grid-template-columns:1fr}}
 
 @media (min-width:760px) and (orientation:landscape){
   .app{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start}
@@ -230,10 +236,11 @@ body.rfs #profile{cursor:crosshair}
           <p class="hint" id="gpxInfo">No route loaded.</p>
         </div>
         <div class="readiness" id="routeReadiness" hidden>
-          <div class="meta">PERSONAL ROUTE READINESS</div>
-          <div class="score" id="routeScore">—</div>
-          <div id="routeScoreReason" class="meta"></div>
-          <div id="routeScoreStats" class="meta"></div>
+          <div class="meta">ROUTE DIFFICULTY</div>
+          <div class="readinessBadge easy" id="routeScoreBadge">
+            <span id="routeScore">EASY</span>
+            <span class="readinessStars" id="routeScoreStars" aria-label="1 out of 5 stars">★☆☆☆☆</span>
+          </div>
         </div>
         <div class="field">
           <label for="mode">Video speed</label>
@@ -1198,11 +1205,12 @@ function updateRouteReadiness(){
   if(wkg) raw*=clamp(3.1/wkg,0.68,1.55);
   if(mass>0) raw*=clamp(mass/85,0.75,1.3);
   const score=raw<0.9?1:raw<1.7?2:raw<2.6?3:raw<3.7?4:5;
-  const labels=['','Easy','Moderate','Challenging','Very challenging','Extreme'];
-  $('routeScore').textContent=labels[score]+' · '+score+'/5';
-  const factors=[km.toFixed(1)+' km',R.hasEle?Math.round(ascent)+' m ascent':'elevation unavailable',R.hasEle?Math.round(density)+' m/km':'',wkg?wkg.toFixed(2)+' W/kg':'' ].filter(Boolean);
-  $('routeScoreStats').textContent=factors.join(' · ');
-  $('routeScoreReason').textContent=(wkg?'Adjusted for '+wkg.toFixed(2)+' W/kg':'Add your FTP and rider weight for a personalized fitness adjustment')+(mass?' and '+mass.toFixed(1)+' kg combined rider/bike weight.':'.')+(R.hasEle?' Steep sections are included.':' Elevation data is needed for a reliable climbing assessment.');
+  const category=score<=2?'easy':score===3?'medium':'hard';
+  const label=category==='easy'?'EASY':category==='medium'?'MEDIUM':'HARD';
+  $('routeScore').textContent=label;
+  $('routeScoreBadge').className='readinessBadge '+category;
+  $('routeScoreStars').textContent='★'.repeat(score)+'☆'.repeat(5-score);
+  $('routeScoreStars').setAttribute('aria-label',score+' out of 5 stars');
 }
 function icuZoneWatts(raw,ftp){
   if(!Array.isArray(raw))return [];
